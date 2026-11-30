@@ -31,11 +31,11 @@
     <script type="module" src="/src/design/main.ts"></script>
   </head>
   <body>
-    <!-- the greeting: "Good morning" by day, "Good evening" at night ("Dzień dobry", "Dobry wieczór" on the Polish page),
-         once a visit, while the page loads (greet.css; main.ts lifts it). Day or night is worked out here, before anything
-         is drawn, with the same sums as main.ts, so the page never starts in the wrong one -->
+    <!-- the opening: the page starts looking up into the sky, where it says "Good morning" by day and "Good evening" at
+         night ("Dzień dobry", "Dobry wieczór" on the Polish page), then glides down to the name (greet.css, main.ts); once a
+         visit, from the top of the page. Day or night is worked out here, before anything is drawn, with the same sums as
+         main.ts, so the page never starts in the wrong one -->
     <div class="greet" id="greet" aria-hidden="true" hidden>
-      <div class="greet__fog"></div>
       <p class="greet__mark">K · F</p>
       <p class="greet__word"></p>
       <p class="greet__date"></p>
@@ -69,10 +69,7 @@
         g.querySelector('.greet__date').textContent = now.toLocaleDateString(pl ? 'pl-PL' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         g.dataset.at = String(performance.now())
         g.hidden = false
-        const lift = () => g.classList.add('is-out')
-        g.addEventListener('pointerdown', lift)
-        addEventListener('keydown', lift, { once: true })
-        addEventListener('wheel', lift, { once: true, passive: true })
+        d.dataset.intro = '1' // the page waits below the view until main.ts brings the view down to it
       })()
     </script>
     <canvas class="world" aria-hidden="true"></canvas>

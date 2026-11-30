@@ -115,6 +115,10 @@ export interface World {
   setDusk(dusk: number): void
   /** the heat shimmer over the far field: on only while the page's words are hidden */
   setShimmer(on: boolean): void
+  /** the opening: how far the view is tilted up into the sky (1 at the start, where the greeting is written; 0 at the name) */
+  setSkyLook(v: number): void
+  /** how far (CSS px) what sits at the middle of the view moves up on screen as the view tilts down from `v` to level */
+  introShift(v: number): number
   /** what is under a point on screen (CSS px): 'house' for the farmhouse, or null */
   pick(x: number, y: number): string | null
 }
@@ -728,6 +732,8 @@ export function createWorld(
   let flashAtMs = -1e9
   let yawNow = 0
   let pitchNow = 0
+  let skyLook = 0 // the opening: the view up in the sky (1) gliding down to the name (0)
+  const SKY_TILT = 0.8 // how far up, in radians (about 46 degrees): nothing but sky in view
   let dayWant = 0
   let dayNow = 0
   let millAngle = 0
@@ -837,7 +843,7 @@ export function createWorld(
 
     const d = direct(s, x, y, z)
     const wantYaw = d.yaw * after
-    const wantPitch = lerp(heroPitch(), -0.025 + d.pitch - 0.11 * bankUp, smoothstep(u, 0.25, 1)) + 0.05 * dip + 0.13 * lowShot
+    const wantPitch = lerp(heroPitch(), -0.025 + d.pitch - 0.11 * bankUp, smoothstep(u, 0.25, 1)) + 0.05 * dip + 0.13 * lowShot + SKY_TILT * skyLook
     const turn = 1 - Math.exp(-dt / 0.4) // the view turns from place to place in about a second, at any frame rate
     yawNow = opts.reducedMotion ? wantYaw : yawNow + (wantYaw - yawNow) * turn
     pitchNow = opts.reducedMotion || u < 1 ? wantPitch : pitchNow + (wantPitch - pitchNow) * turn
@@ -1237,6 +1243,13 @@ export function createWorld(
     },
     setShimmer(on) {
       shimmerOn = on
+    },
+    setSkyLook(v) {
+      skyLook = THREE.MathUtils.clamp(v, 0, 1)
+      if (opts.reducedMotion) render(performance.now())
+    },
+    introShift(v) {
+      return (H / 2 / halfFov()) * Math.tan(SKY_TILT * THREE.MathUtils.clamp(v, 0, 1))
     },
     setDusk(dusk) {
       duskWant = THREE.MathUtils.clamp(dusk, 0, 1)

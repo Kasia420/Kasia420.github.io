@@ -1,74 +1,39 @@
 /*
- * The greeting that opens the site (the markup and its little script are at the top of index.html and pl/index.html):
- * the word in Cormorant Garamond filling with colour over a soft, drifting fog, a small mark above it, the date below in
- * letter-spaced small caps. By day dark brown on warm beige, at night beige white on the dark. main.ts lifts it once the
- * page is up; a click, a key or the wheel lifts it at once; and it lifts by itself after a few seconds whatever happens.
+ * The opening. The page starts looking up into the sky over the field (day or night, whatever the field shows), and the
+ * greeting is written there: a small mark, the word in Cormorant Garamond filling with colour, the date in letter-spaced
+ * small caps. Then the view glides down to the name and the rest of the page (main.ts): the greeting stays on the sky and
+ * goes up out of view, the page comes up from below. No backdrop of its own. The markup and its little script are at the
+ * top of index.html and pl/index.html; if the script in main.ts never runs, everything comes into view by itself.
  */
 .greet {
-  --greet-bg: #0c0a07;
-  --greet-ink: #e9dabb;
-  --greet-line: rgb(233 218 187 / 0.55);
-  --greet-soft: #a8987a;
-  --fog-a: rgb(96 80 54 / 0.42);
-  --fog-b: rgb(54 44 30 / 0.5);
+  --greet-ink: #ebdcbe;
+  --greet-soft: #bba985;
+  --greet-line: rgb(235 220 190 / 0.5);
+  --greet-shadow: drop-shadow(0 0 14px rgb(0 0 0 / 0.55));
   position: fixed;
   inset: 0;
-  z-index: 300;
+  z-index: 60;
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 18px;
-  padding: 24px;
-  overflow: hidden;
-  background: var(--greet-bg);
-  color: var(--greet-ink);
+  gap: 16px;
+  padding: 0 24px 14vh;
+  pointer-events: none;
   text-align: center;
-  transition:
-    opacity 700ms ease,
-    visibility 0s linear 700ms;
-  animation: greet-away 700ms ease 5.2s forwards;
+  transform: translateY(var(--greet-y, 0px));
+  opacity: var(--greet-o, 1);
+  filter: var(--greet-shadow);
+  will-change: transform, opacity;
 }
+/* by day dark brown on the hazy sky, with a pale haze round it */
 html[data-time='day'] .greet {
-  --greet-bg: #ecdcbc;
   --greet-ink: #3a2716;
-  --greet-line: rgb(58 39 22 / 0.5);
-  --greet-soft: #7a5a34;
-  --fog-a: rgb(255 244 218 / 0.85);
-  --fog-b: rgb(214 186 138 / 0.55);
+  --greet-soft: #6a4a22;
+  --greet-line: rgb(58 39 22 / 0.42);
+  --greet-shadow: drop-shadow(0 0 1px rgb(246 234 206 / 0.9)) drop-shadow(0 0 16px rgb(242 226 192 / 0.8));
 }
 .greet[hidden] {
   display: none;
-}
-.greet.is-out {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-@keyframes greet-away {
-  to {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
-}
-.greet__fog {
-  position: absolute;
-  inset: -25%;
-  z-index: -1;
-  background:
-    radial-gradient(38% 32% at 32% 42%, var(--fog-a), transparent 72%),
-    radial-gradient(44% 36% at 68% 58%, var(--fog-b), transparent 72%),
-    radial-gradient(30% 26% at 55% 30%, var(--fog-a), transparent 70%);
-  filter: blur(28px);
-  animation: greet-drift 9s ease-in-out infinite alternate;
-}
-@keyframes greet-drift {
-  from {
-    transform: translate3d(-3%, 1%, 0) scale(1);
-  }
-  to {
-    transform: translate3d(3%, -2%, 0) scale(1.08);
-  }
 }
 .greet__mark {
   margin: 0;
@@ -105,15 +70,47 @@ html[data-time='day'] .greet {
   font-variant-caps: all-small-caps;
   letter-spacing: 0.32em;
   opacity: 0;
-  animation: greet-in 900ms ease 1.2s forwards;
+  animation: greet-in 900ms ease 1s forwards;
 }
 @keyframes greet-in {
   to {
     opacity: 1;
   }
 }
+
+/* while the view is up in the sky, the page waits below it; main.ts moves it up as the view comes down */
+html[data-intro] :is(.hero__inner, .hero__enter) {
+  transform: translateY(var(--intro-y, 100vh));
+  opacity: var(--intro-o, 0);
+}
+html[data-intro] :is(.corner, .motion-toggle) {
+  opacity: var(--intro-o, 0);
+}
+/* until the first picture of the field is drawn, the sky's own colour rather than the night's */
+html[data-intro][data-time='day'] {
+  background: #cdb48c;
+}
+/* if the script never takes over, all of it comes into view by itself */
+html[data-intro='1'] :is(.hero__inner, .hero__enter, .corner, .motion-toggle) {
+  animation: intro-by-itself 900ms ease 6s forwards;
+}
+html[data-intro='1'] .greet {
+  animation: intro-greet-away 800ms ease 6s forwards;
+}
+@keyframes intro-by-itself {
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes intro-greet-away {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .greet__fog,
   .greet__mark,
   .greet__date {
     animation: none;

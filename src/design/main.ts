@@ -1023,20 +1023,57 @@ if (!reducedMotion) {
   document.querySelectorAll('.card, .panel').forEach((n) => seen.observe(n))
 }
 
-// the greeting (index.html) lifts once the page is up and the word has had time to fill with colour; once a visit.
-// (A click, a key or the wheel lifts it at once, and it lifts by itself after a few seconds if this never runs.)
+// the opening: the page starts looking up into the sky over the field, where the greeting is written (index.html), and
+// glides down to the name and the rest of the page, the greeting staying on the sky as the view leaves it. Once a visit,
+// from the top of the page; a scroll, a key or a tap hurries it along. Without the 3D field, or with less motion, the
+// greeting shows for a moment and the page fades in under it
 {
   const greet = document.getElementById('greet')
-  if (greet && !greet.hidden) {
+  if (greet && !greet.hidden && html.dataset.intro) {
     write('session', 'kasia-cv:greeted', '1')
-    const since = performance.now() - Number(greet.dataset.at ?? performance.now())
-    const hold = matchMedia('(prefers-reduced-motion: reduce)').matches ? 900 : 2300
-    setTimeout(
-      () => {
-        greet.classList.add('is-out')
-        setTimeout(() => greet.remove(), 800)
-      },
-      Math.max(0, hold - since),
-    )
+    if (window.scrollY > 10) {
+      greet.remove() // back in the middle of the page (a reload): no opening
+      delete html.dataset.intro
+    } else {
+      html.dataset.intro = 'run'
+      const sky = reducedMotion ? null : world
+      const at = Number(greet.dataset.at ?? performance.now())
+      const holdUntil = at + (sky ? 2200 : 1600) // the word filled and the date read
+      const glideMs = sky ? 2300 : 700
+      const ease = (x: number): number => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2)
+      let p = 0
+      let last = performance.now()
+      let hurry = false
+      const show = (e: number): void => {
+        const look = 1 - e
+        sky?.setSkyLook(look)
+        html.style.setProperty('--intro-y', `${sky ? sky.introShift(look).toFixed(1) : 0}px`)
+        html.style.setProperty('--intro-o', Math.min(1, e * 1.5).toFixed(3))
+        greet.style.setProperty('--greet-y', `${sky ? (-sky.introShift(e)).toFixed(1) : 0}px`)
+        greet.style.setProperty('--greet-o', (1 - Math.min(1, Math.max(0, (e - 0.1) / 0.5))).toFixed(3))
+      }
+      const step = (now: number): void => {
+        const dt = now - last
+        last = now
+        if (hurry || now >= holdUntil) p = Math.min(1, p + dt / (hurry ? 450 : glideMs))
+        show(ease(p))
+        if (p < 1) {
+          requestAnimationFrame(step)
+          return
+        }
+        greet.remove()
+        delete html.dataset.intro
+        html.style.removeProperty('--intro-y')
+        html.style.removeProperty('--intro-o')
+        lenis?.start()
+      }
+      show(0)
+      lenis?.stop()
+      const rush = (): void => {
+        hurry = true
+      }
+      for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) addEventListener(ev, rush, { once: true, passive: true })
+      requestAnimationFrame(step)
+    }
   }
 }
