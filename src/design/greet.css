@@ -1,9 +1,11 @@
 /*
  * The opening. The page starts looking up into the sky over the field (day or night, whatever the field shows), and the
- * greeting is written there: a small mark, the word in Cormorant Garamond filling with colour, the date in letter-spaced
- * small caps. Then the view glides down to the name and the rest of the page (main.ts): the greeting stays on the sky and
- * goes up out of view, the page comes up from below. No backdrop of its own. The markup and its little script are at the
- * top of index.html and pl/index.html; if the script in main.ts never runs, everything comes into view by itself.
+ * greeting is written there, upright: a small mark, the word in Cormorant Garamond filling with colour, the date in
+ * letter-spaced small caps. It is moving from the start, drifting slowly up, and the view then comes down out of the sky
+ * in one smooth, unbroken glide (main.ts), like a text that runs from its first line to its last: the greeting and the page
+ * move as one strip, the greeting up and away, the name and the page up into their places. No backdrop of its own. The
+ * markup and its little script are at the top of index.html and pl/index.html; if main.ts never runs, everything comes
+ * into view by itself.
  */
 .greet {
   --greet-ink: #ebdcbe;

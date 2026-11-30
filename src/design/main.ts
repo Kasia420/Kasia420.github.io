@@ -1023,10 +1023,12 @@ if (!reducedMotion) {
   document.querySelectorAll('.card, .panel').forEach((n) => seen.observe(n))
 }
 
-// the opening: the page starts looking up into the sky over the field, where the greeting is written (index.html), and
-// glides down to the name and the rest of the page, the greeting staying on the sky as the view leaves it. Once a visit,
-// from the top of the page; a scroll, a key or a tap hurries it along. Without the 3D field, or with less motion, the
-// greeting shows for a moment and the page fades in under it
+// the opening: the page starts looking up into the sky over the field, where the greeting is written (index.html), already
+// drifting slowly up while it is read; then the view comes down out of the sky in one smooth glide that takes the drift
+// over without a pause, the greeting and the page moving as one strip: the greeting up and away, the name and the page up
+// into their places, like a text running from its first line to its last.
+// Once a visit, from the top of the page; a scroll, a key or a tap hurries it along. Without the 3D field, or with less
+// motion, the greeting shows for a moment and the page fades in under it
 {
   const greet = document.getElementById('greet')
   if (greet && !greet.hidden && html.dataset.intro) {
@@ -1038,25 +1040,28 @@ if (!reducedMotion) {
       html.dataset.intro = 'run'
       const sky = reducedMotion ? null : world
       const at = Number(greet.dataset.at ?? performance.now())
-      const holdUntil = at + (sky ? 2200 : 1600) // the word filled and the date read
-      const glideMs = sky ? 2300 : 700
-      const ease = (x: number): number => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2)
+      const HOLD = sky ? 2200 : 1600 // the word filled and the date read
+      const GLIDE = sky ? 3200 : 700
+      const smooth = (x: number): number => (1 - Math.cos(Math.PI * x)) / 2 // eases in and out: no jolt at either end
       let p = 0
       let last = performance.now()
       let hurry = false
-      const show = (e: number): void => {
-        const look = 1 - e
-        sky?.setSkyLook(look)
-        html.style.setProperty('--intro-y', `${sky ? sky.introShift(look).toFixed(1) : 0}px`)
-        html.style.setProperty('--intro-o', Math.min(1, e * 1.5).toFixed(3))
-        greet.style.setProperty('--greet-y', `${sky ? (-sky.introShift(e)).toFixed(1) : 0}px`)
-        greet.style.setProperty('--greet-o', (1 - Math.min(1, Math.max(0, (e - 0.1) / 0.5))).toFixed(3))
+      const drift = 0.012 * innerHeight // px a second: the greeting is never quite still
+      const show = (now: number): void => {
+        const e = smooth(p)
+        const whole = sky ? sky.introShift(1) : 0 // the page's whole way up, in px
+        if (sky) sky.setSkyLook(sky.introLook(1 - e)) // the view tilts down exactly as far as the strip has moved
+        const up = whole * e
+        html.style.setProperty('--intro-y', `${(whole - up).toFixed(1)}px`)
+        html.style.setProperty('--intro-o', Math.min(1, sky ? e * 1.6 : e).toFixed(3))
+        greet.style.setProperty('--greet-y', `${(-(drift * Math.max(0, now - at)) / 1000 - up).toFixed(1)}px`)
+        greet.style.setProperty('--greet-o', (1 - Math.min(1, Math.max(0, (e - 0.12) / 0.55))).toFixed(3))
       }
       const step = (now: number): void => {
         const dt = now - last
         last = now
-        if (hurry || now >= holdUntil) p = Math.min(1, p + dt / (hurry ? 450 : glideMs))
-        show(ease(p))
+        if (hurry || now >= at + HOLD) p = Math.min(1, p + dt / (hurry ? 500 : GLIDE))
+        show(now)
         if (p < 1) {
           requestAnimationFrame(step)
           return
@@ -1067,7 +1072,7 @@ if (!reducedMotion) {
         html.style.removeProperty('--intro-o')
         lenis?.start()
       }
-      show(0)
+      show(performance.now())
       lenis?.stop()
       const rush = (): void => {
         hurry = true

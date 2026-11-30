@@ -119,6 +119,8 @@ export interface World {
   setSkyLook(v: number): void
   /** how far (CSS px) what sits at the middle of the view moves up on screen as the view tilts down from `v` to level */
   introShift(v: number): number
+  /** the tilt `v` at which the page is still `rest` (0..1) of the opening's whole shift below its place */
+  introLook(rest: number): number
   /** what is under a point on screen (CSS px): 'house' for the farmhouse, or null */
   pick(x: number, y: number): string | null
 }
@@ -734,6 +736,7 @@ export function createWorld(
   let pitchNow = 0
   let skyLook = 0 // the opening: the view up in the sky (1) gliding down to the name (0)
   const SKY_TILT = 0.8 // how far up, in radians (about 46 degrees): nothing but sky in view
+  const CRANE = 3 // and how much higher the view starts, in metres: it comes down out of the sky onto the field
   let dayWant = 0
   let dayNow = 0
   let millAngle = 0
@@ -838,7 +841,7 @@ export function createWorld(
     const x = Math.sin(z * 0.05) * 0.35 + swing + bendX(z)
     const bankUp = smoothstep(s, spec.marsh - 1.4 * H, spec.marsh) // up onto the bank, to see over the reeds to the water
     const lowShot = Math.exp(-(((s - spec.house) / (0.9 * H)) ** 2)) * smoothstep(u, 0.62, 1) // by the windmill: down low, looking up into the sun
-    const y = lerp(1.75, 1.32, smoothstep(u, 0.45, 1)) - 1.0 * dip + 0.85 * bankUp + Math.sin(t * 1.3) * 0.012 - 0.85 * lowShot
+    const y = lerp(1.75, 1.32, smoothstep(u, 0.45, 1)) - 1.0 * dip + 0.85 * bankUp + Math.sin(t * 1.3) * 0.012 - 0.85 * lowShot + CRANE * skyLook * skyLook
     camera.position.set(x, y, z)
 
     const d = direct(s, x, y, z)
@@ -1250,6 +1253,9 @@ export function createWorld(
     },
     introShift(v) {
       return (H / 2 / halfFov()) * Math.tan(SKY_TILT * THREE.MathUtils.clamp(v, 0, 1))
+    },
+    introLook(rest) {
+      return Math.atan(THREE.MathUtils.clamp(rest, 0, 1) * Math.tan(SKY_TILT)) / SKY_TILT
     },
     setDusk(dusk) {
       duskWant = THREE.MathUtils.clamp(dusk, 0, 1)
