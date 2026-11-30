@@ -21,6 +21,26 @@ export function mulberry32(seed: number) {
 }
 
 /** One stalk: a strip with more rows near the top, where the seed head swells. */
+/** A tuft of dry grass: `blades` ribbons from one root. Each vertex's z says which blade it belongs to; the grass shader
+ * fans them out from the root, each its own height, arching outward as it rises. */
+export function tuftGeometry(blades = 5): THREE.BufferGeometry {
+  const rows = [0, 0.3, 0.55, 0.75, 0.86, 0.93, 1]
+  const pos: number[] = []
+  const idx: number[] = []
+  for (let b = 0; b < blades; b++) {
+    const base = pos.length / 3
+    rows.forEach((y) => pos.push(-0.5, y, b, 0.5, y, b))
+    for (let r = 0; r < rows.length - 1; r++) {
+      const a = base + r * 2
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  return g
+}
+
 export function stalkGeometry(): THREE.BufferGeometry {
   const rows = [0, 0.3, 0.55, 0.75, 0.86, 0.93, 1]
   const pos: number[] = []
@@ -123,9 +143,10 @@ export function chapelGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = []
   const box = (w: number, h: number, d: number, mat: number, m: THREE.Matrix4, seg: [number, number, number] = [1, 1, 1]) =>
     parts.push(piece(new THREE.BoxGeometry(w, h, d, ...seg), mat, m))
-  // walls: the front still painted, the rest weathered bare
-  box(W, H, 0.16, 0, at(0, H / 2, -0.08), [2, 2, 1])
-  box(W, H, 0.16, 8, at(0, H / 2, -L + 0.08), [2, 2, 1])
+  // walls: the front still painted, the rest weathered bare. The front and back fit between the long walls: were they
+  // as wide as the church, their ends would lie in the same plane as the long walls' faces and flicker against them
+  box(W - 0.32, H, 0.16, 0, at(0, H / 2, -0.08), [2, 2, 1])
+  box(W - 0.32, H, 0.16, 8, at(0, H / 2, -L + 0.08), [2, 2, 1])
   for (const sx of [-1, 1]) box(0.16, H, L, 8, at(sx * (W / 2 - 0.08), H / 2, -L / 2), [1, 2, 6])
   parts.push(piece(new THREE.ShapeGeometry(tri(W, rise - 0.1)), 0, at(0, H, 0.005)))
   parts.push(piece(new THREE.ShapeGeometry(tri(W, rise - 0.1)), 8, at(0, H, -L - 0.005, Math.PI)))
@@ -724,15 +745,15 @@ export function groveGeometry(density = 1): { trees: THREE.BufferGeometry; stran
   // closing in along both banks, so that from far off it reads as woods, not a clump
   const r = mulberry32(4242)
   const extra: [number, number, number, number][] = []
-  const clear = (x: number, z: number) => ![...placed, ...extra].some(([px, pz]) => Math.hypot(px - x, pz - z) < 3.4)
-  for (let i = 0; i < 26; i++) {
-    const x = -48 + (96 * (i + r())) / 26
-    const z = -6 - r() * 40
+  const clear = (x: number, z: number) => ![...placed, ...extra].some(([px, pz]) => Math.hypot(px - x, pz - z) < 3.0)
+  for (let i = 0; i < 60; i++) {
+    const x = -60 + (120 * (i + r())) / 60
+    const z = -6 - r() * 52
     if (Math.abs(x) < 5 && z > -15) continue // keep the view to the gate open
     if (clear(x, z)) extra.push([x, z, 1.1 + r() * 0.5, 3000 + i])
   }
-  for (let i = 0; i < 10; i++) {
-    const x = (i % 2 ? 1 : -1) * (8 + r() * 18)
+  for (let i = 0; i < 24; i++) {
+    const x = (i % 2 ? 1 : -1) * (7 + r() * 22)
     const z = 1 + r() * 16
     if (clear(x, z)) extra.push([x, z, 1.0 + r() * 0.4, 5000 + i])
   }
@@ -987,10 +1008,25 @@ export function cornGeometry(
   density = 1,
   wide = 70,
   besideZ = zNear,
+  hollow?: { x: number; z: number },
+  bend: (z: number) => number = () => 0,
 ): { stalks: THREE.InstancedBufferGeometry; leaves: THREE.InstancedBufferGeometry } {
   const r = mulberry32(1313)
+  const re = mulberry32(5150)
+  // where someone stands in the corn: the spot under him, and a narrow wedge of missing stalks from him toward the path
+  // and back the way the walk comes, so that he can be glimpsed through it
+  const inHollow = (x: number, z: number): boolean => {
+    if (!hollow) return false
+    const dx = x - hollow.x
+    const dz = z - hollow.z
+    if (dx * dx + dz * dz < 0.3) return true
+    if (Math.sign(x) !== Math.sign(hollow.x)) return false
+    const ax = Math.abs(x)
+    const hx = Math.abs(hollow.x)
+    return ax < hx + 0.25 && ax > hx - 0.9 && dz > -0.4 && dz < 0.35 + (hx - ax) * 1.1
+  }
   const S = { root: [] as number[], height: [] as number[], lean: [] as number[], yaw: [] as number[], phase: [] as number[], tone: [] as number[] }
-  const L = { root: [] as number[], y: [] as number[], yaw: [] as number[], len: [] as number[], droop: [] as number[], phase: [] as number[], tone: [] as number[] }
+  const L = { root: [] as number[], y: [] as number[], yaw: [] as number[], len: [] as number[], droop: [] as number[], phase: [] as number[], tone: [] as number[], lean: [] as number[], lyaw: [] as number[] }
   // rows closer together and staggered, so you cannot see down between them; ragged starts and ends instead of a straight edge.
   // Wide enough that its sides are never in view. Past 16 units out nobody sees more than the front of the field (from the
   // path the near rows hide the rest), so out there only a band along the front is planted, the rows further apart, and the
@@ -1011,30 +1047,79 @@ export function cornGeometry(
         if (r() < thin) continue
         const x = side * (x0 + (r() - 0.5) * g * 0.9)
         const zz = z + (r() - 0.5) * st * 0.8
+        if (inHollow(x, zz)) continue
+        const wx = x + bend(zz) // the corridor winds
         const broken = r() < 0.05
-        const height = broken ? 0.9 + r() * 1.2 : 2.1 + r() * 0.9
-        const yaw = r() * Math.PI * 2
+        const height = broken ? 1.6 + r() * 1.6 : 3.6 + r() * 1.2
+        const edge = x0 < 1.6 // the row along the corridor leans in a little (2 to 5 degrees)
+        // the row along the corridor leans in over it; a broken stalk near it falls away from it, never across it
+        const yaw = broken && x0 < 3.5 ? (side > 0 ? 0 : Math.PI) + (r() - 0.5) * 1.2 : edge ? (side > 0 ? Math.PI : 0) + (r() - 0.5) * 0.6 : r() * Math.PI * 2
+        const lean = broken ? 0.4 + r() * 0.7 : edge ? 0.04 + r() * 0.05 : r() * 0.08
         const tone = r()
         const phase = r() * Math.PI * 2
-        S.root.push(x, 0, zz)
+        S.root.push(wx, 0, zz)
         S.height.push(height)
-        S.lean.push(broken ? 0.4 + r() * 0.7 : r() * 0.08)
+        S.lean.push(lean)
         S.yaw.push(yaw)
         S.phase.push(phase)
         S.tone.push(tone)
         if (broken) continue
-        const n = near ? 7 + Math.floor(r() * 4) : x0 < 12 ? 3 + Math.floor(r() * 2) : 1 // fewer leaves where nobody looks closely
+        const n = near ? 10 + Math.floor(r() * 5) : x0 < 12 ? 5 + Math.floor(r() * 3) : 1 + Math.floor(r() * 2) // fewer where nobody looks closely
         for (let i = 0; i < n; i++) {
-          L.root.push(x, 0, zz)
-          L.y.push(height * (0.18 + (0.7 * i) / n))
+          L.root.push(wx, 0, zz)
+          L.lean.push(lean) // the leaves go with their stalk as it leans
+          L.lyaw.push(yaw)
+          L.y.push(height * (0.07 + (0.8 * i) / n) + (r() - 0.5) * 0.12) // from low down: no bare cane
           L.yaw.push(yaw + i * 2.6 + (r() - 0.5) * 0.8) // leaves alternate round the stalk
-          L.len.push(0.7 + r() * 0.6)
-          L.droop.push(0.6 + r() * 0.6)
+          L.len.push(0.65 + r() * 0.7)
+          L.droop.push(0.7 + r() * 0.8) // dry leaves hang
           L.phase.push(phase + i)
           L.tone.push(Math.min(1, tone * 0.7 + r() * 0.4))
         }
+        // an ear or two on the stalk, in its husk, standing out from it a third of the way up: what makes it corn and
+        // not cane (their own random numbers, so the field itself stays as it was)
+        if (x0 < 12 && re() < 0.8) {
+          const ears = re() < 0.3 ? 2 : 1
+          for (let e = 0; e < ears; e++) {
+            L.root.push(wx, 0, zz)
+            L.lean.push(lean)
+            L.lyaw.push(yaw)
+            L.y.push(height * (0.29 + 0.07 * e) + (re() - 0.5) * 0.12)
+            L.yaw.push(re() * Math.PI * 2)
+            L.len.push(0.24 + re() * 0.1)
+            L.droop.push(-1) // marks an ear (CORN_LEAF_VERT)
+            L.phase.push(phase)
+            L.tone.push(Math.min(1, tone * 0.6 + re() * 0.4))
+          }
+        }
       }
     }
+  // along the corridor's edges, leaves broken off and trodden flat, so the corn does not rise straight out of bare sand
+  for (let z = zNear - 1; z > zFar + 1; z -= 0.28)
+    for (const side of [-1, 0, 1]) {
+      if (r() < (side === 0 ? 0.55 : 0.3)) continue
+      const zz = z + (r() - 0.5) * 0.4
+      L.root.push((side === 0 ? (r() - 0.5) * 1.1 : side * (0.75 + r() * 0.6)) + bend(zz), 0, zz)
+      L.y.push(0.04)
+      L.yaw.push(r() * Math.PI * 2)
+      L.len.push(0.5 + r() * 0.5)
+      L.droop.push(0.5 + r() * 0.15)
+      L.phase.push(r() * Math.PI * 2)
+      L.tone.push(0.85 + r() * 0.15)
+      L.lean.push(0)
+      L.lyaw.push(0)
+    }
+  // broken stalks lying in the path and along its edges
+  for (let z = zNear - 2; z > zFar + 2; z -= 1.6) {
+    if (r() < 0.35) continue
+    const zz = z + (r() - 0.5) * 1.2
+    S.root.push((r() - 0.5) * 2.2 + bend(zz), 0, zz)
+    S.height.push(0.5 + r() * 0.9)
+    S.lean.push(1.42 + r() * 0.12) // lying almost flat
+    S.yaw.push(r() * Math.PI * 2)
+    S.phase.push(r() * Math.PI * 2)
+    S.tone.push(0.75 + r() * 0.25)
+  }
   const inst = (base: THREE.BufferGeometry, attrs: Record<string, [number[], number]>) => {
     const g = new THREE.InstancedBufferGeometry()
     g.index = base.index
@@ -1056,7 +1141,7 @@ export function cornGeometry(
       aPhase: [S.phase, 1],
       aTone: [S.tone, 1],
     }),
-    leaves: inst(ribbon([0, 0.2, 0.45, 0.7, 1]), {
+    leaves: inst(ribbon([0, 0.12, 0.26, 0.42, 0.58, 0.76, 1]), { // enough rows that a leaf arches smoothly, no elbows
       aRoot: [L.root, 3],
       aY: [L.y, 1],
       aYaw: [L.yaw, 1],
@@ -1064,6 +1149,109 @@ export function cornGeometry(
       aDroop: [L.droop, 1],
       aPhase: [L.phase, 1],
       aTone: [L.tone, 1],
+      aLean: [L.lean, 1],
+      aLeanYaw: [L.lyaw, 1],
     }),
   }
+}
+
+// ---- a windmill of the kind that stands by every farmhouse out there ----
+/** A steel bar of thickness `t` from `a` to `b`. */
+function beam(a: THREE.Vector3, b: THREE.Vector3, t: number, mat: number): THREE.BufferGeometry {
+  const dir = b.clone().sub(a)
+  const len = dir.length()
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())
+  return piece(new THREE.BoxGeometry(t, len, t), mat, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)))
+}
+/**
+ * A lattice tower of rusted steel with girts and cross-braces, a platform, the pump rod down the middle and a tail
+ * vane on a long boom; the wheel is separate (it turns): eighteen blades, each a little twisted, held by two rings,
+ * facing +z. The tower stands at the origin; `hub` is where the wheel goes.
+ */
+export function windmillGeometry(): { tower: THREE.BufferGeometry; wheel: THREE.BufferGeometry; hub: THREE.Vector3 } {
+  const H = 9.2
+  const B = 1.25
+  const T = 0.26
+  const parts: THREE.BufferGeometry[] = []
+  const corner = (sx: number, sz: number, y: number) => {
+    const w = B + (T - B) * (y / H)
+    return new THREE.Vector3(sx * w, y, sz * w)
+  }
+  const C = [
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+    [-1, 1],
+  ] as const
+  for (const [sx, sz] of C) parts.push(beam(corner(sx, sz, 0), corner(sx, sz, H), 0.07, 5))
+  const levels = [0.35, 2.1, 3.9, 5.6, 7.2, H - 0.15]
+  levels.forEach((y, l) => {
+    for (let i = 0; i < 4; i++) {
+      const [ax, az] = C[i]
+      const [bx, bz] = C[(i + 1) % 4]
+      parts.push(beam(corner(ax, az, y), corner(bx, bz, y), 0.04, 5))
+      if (l + 1 < levels.length) {
+        parts.push(beam(corner(ax, az, y), corner(bx, bz, levels[l + 1]), 0.025, 5))
+        parts.push(beam(corner(bx, bz, y), corner(ax, az, levels[l + 1]), 0.025, 5))
+      }
+    }
+  })
+  parts.push(piece(new THREE.BoxGeometry(0.85, 0.05, 0.85), 3, at(0, H, 0)))
+  parts.push(piece(new THREE.BoxGeometry(0.22, 0.3, 0.55), 5, at(0, H + 0.3, 0)))
+  parts.push(beam(new THREE.Vector3(0, 0.2, 0), new THREE.Vector3(0, H, 0), 0.03, 5))
+  parts.push(beam(new THREE.Vector3(0, H + 0.32, -0.1), new THREE.Vector3(0, H + 0.42, -2.2), 0.05, 5))
+  parts.push(piece(new THREE.BoxGeometry(0.02, 0.85, 1.25), 5, at(0, H + 0.55, -2.4)))
+  const tower = merged(parts)
+  tower.computeVertexNormals()
+  const wp: THREE.BufferGeometry[] = []
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2
+    const m = new THREE.Matrix4().makeRotationZ(a).multiply(at(0, 0.62, 0)).multiply(new THREE.Matrix4().makeRotationY(0.5))
+    wp.push(piece(new THREE.BoxGeometry(0.2, 0.78, 0.012), 5, m))
+  }
+  for (const R of [0.45, 0.95])
+    for (let i = 0; i < 18; i++) {
+      const a0 = (i / 18) * Math.PI * 2
+      const a1 = ((i + 1) / 18) * Math.PI * 2
+      wp.push(beam(new THREE.Vector3(R * Math.cos(a0), R * Math.sin(a0), 0), new THREE.Vector3(R * Math.cos(a1), R * Math.sin(a1), 0), 0.02, 5))
+    }
+  wp.push(piece(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 8), 5, at(0, 0, 0, 0, 0, Math.PI / 2)))
+  const wheel = merged(wp)
+  wheel.computeVertexNormals()
+  return { tower, wheel, hub: new THREE.Vector3(0, H + 0.42, 0.35) }
+}
+
+/** A cow in a few rounded solids: the barrel of the body, the head held low and forward with a pale face, ears, legs
+ *  and a tail, each part in its own colour. It faces +z. Also where its eyes are (in its own space). */
+export function cowGeometry(coat: [number, number, number]): { geo: THREE.BufferGeometry; eyes: THREE.Vector3[] } {
+  const parts: THREE.BufferGeometry[] = []
+  const add = (g: THREE.BufferGeometry, col: [number, number, number], m: THREE.Matrix4) => {
+    const ng = (g.index ? g.toNonIndexed() : g).applyMatrix4(m)
+    ng.deleteAttribute('uv')
+    ng.deleteAttribute('normal')
+    const n = ng.getAttribute('position').count
+    const c = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) c.set(col, i * 3)
+    ng.setAttribute('aColor', new THREE.BufferAttribute(c, 3))
+    ng.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n), 1))
+    parts.push(ng)
+  }
+  const M = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
+    new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1))
+  const face: [number, number, number] = [0.8, 0.76, 0.68]
+  const hoof: [number, number, number] = [0.1, 0.08, 0.06]
+  add(new THREE.CapsuleGeometry(0.42, 1.0, 6, 12), coat, M(0, 1.02, 0, Math.PI / 2)) // the body
+  add(new THREE.CapsuleGeometry(0.2, 0.26, 4, 10), coat, M(0, 1.26, 0.8, Math.PI / 2 - 0.9)) // the neck, raised
+  add(new THREE.BoxGeometry(0.3, 0.34, 0.5), face, M(0, 1.36, 1.05, 0.15)) // the head, up, staring
+  add(new THREE.BoxGeometry(0.24, 0.2, 0.16), face, M(0, 1.26, 1.3, 0.15)) // the muzzle
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.16, 0.06, 0.1), coat, M(sx * 0.22, 1.5, 0.95, 0, 0, sx * 0.3)) // the ears
+  for (const [lx, lz] of [[-0.24, 0.52], [0.24, 0.52], [-0.24, -0.5], [0.24, -0.5]] as const) {
+    add(new THREE.CylinderGeometry(0.075, 0.065, 0.72, 8), coat, M(lx, 0.36, lz))
+    add(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 8), hoof, M(lx, 0.04, lz))
+  }
+  add(new THREE.CylinderGeometry(0.025, 0.02, 0.7, 6), coat, M(0, 0.85, -0.78, 0.25)) // the tail
+  const geo = mergeGeometries(parts)
+  if (!geo) throw new Error('build: could not merge the cow')
+  // the eyes at the sides of the head, just above the muzzle
+  return { geo, eyes: [new THREE.Vector3(-0.165, 1.42, 1.12), new THREE.Vector3(0.165, 1.42, 1.12)] } // on the sides of the head, not inside it
 }

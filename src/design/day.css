@@ -1,0 +1,187 @@
+/*
+ * The day version of the field (Settings → Time of day). The world draws a bleached, hazy afternoon
+ * instead of the night, so the words that sit straight on the field turn to black ink with a pale haze
+ * around them, like print on a sun-faded photograph. The controls, the cards and the settings panel turn
+ * to clear liquid glass: almost no tint, the field bending through it (Chromium), bright rims where the
+ * light catches the edges and a soft glow inside, as in a thick slab of glass. The words on it are black,
+ * with the same pale haze. With motion off only the hero shows the field; the rest of the page stays on
+ * its plain night background, so only the hero changes there.
+ */
+html[data-time='day'] {
+  --ink: #0d0b08;
+  --ink-2: #1f1912;
+  --haze-halo: 0 0 2px rgb(240 232 210 / 0.9), 0 0 18px rgb(240 232 210 / 0.85);
+  --haze-halo-strong: 0 0 2px rgb(246 240 222 / 0.95), 0 0 12px rgb(246 240 222 / 0.9), 0 0 32px rgb(240 232 210 / 0.75);
+  --glass-ink-halo: 0 0 1px rgb(255 252 240 / 0.9), 0 0 10px rgb(255 248 230 / 0.7);
+  /* the clear glass */
+  --day-tint: rgb(255 253 248 / calc(0.04 + 0.1 * var(--g-p)));
+  --day-tint-hover: rgb(255 250 238 / calc(0.12 + 0.12 * var(--g-p)));
+  --day-sheen: linear-gradient(
+    135deg,
+    rgb(255 255 255 / calc(0.2 + 0.22 * var(--g-p))) 0%,
+    rgb(255 255 255 / 0.05) 34%,
+    rgb(255 255 255 / 0) 58%,
+    rgb(255 255 255 / calc(0.05 + 0.12 * var(--g-p))) 100%
+  );
+  --day-rim:
+    inset 0 0 0 1px rgb(255 255 255 / calc(0.3 + 0.35 * var(--g-p))),
+    inset 2px 2px 1px -1px rgb(255 255 255 / 0.95),
+    inset -2px -2px 2px -1px rgb(255 255 255 / calc(0.35 + 0.3 * var(--g-p))),
+    inset 0 0 22px rgb(255 255 255 / calc(0.1 + 0.2 * var(--g-p))),
+    inset 0 -12px 20px -14px rgb(110 80 30 / calc(0.15 + 0.2 * var(--g-p)));
+  --day-shadow: 0 10px 30px -8px rgb(60 40 10 / calc(0.16 + 0.18 * var(--g-p)));
+  --day-filter: blur(calc(1px + 3px * var(--g-p))) saturate(calc(1.02 + 0.12 * var(--g-p))) brightness(calc(1.02 + 0.05 * var(--g-p)));
+}
+
+/* ---------- the hero ---------- */
+html[data-time='day'] .hero__name {
+  color: var(--ink);
+}
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  html[data-time='day'] .hero__name {
+    background: radial-gradient(circle at var(--lx, 40%) var(--ly, 220%), #4a3a24 0, #1f1810 260px, #0a0907 720px);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+html[data-time='day'] .hero__line {
+  color: var(--ink);
+  text-shadow: var(--haze-halo);
+}
+html[data-time='day'] .nav a:not(.nav__lit) {
+  color: var(--ink-2);
+  text-shadow: var(--haze-halo);
+}
+html[data-time='day'] .nav a:not(.nav__lit):hover {
+  color: var(--night);
+}
+html[data-time='day'] .hero__cv-label {
+  color: #5a4417;
+  text-shadow: var(--haze-halo);
+}
+
+/* ---------- the floating controls: clear liquid glass with dark ink by day (the corner keeps dark glass
+   with motion off, where it floats over the plain night page below the hero) ---------- */
+html[data-time='day'] :is(.nav .nav__lit, .hero__cv a, .hero__enter),
+html[data-time='day']:not([data-motion='reduced']) :is(.motion-toggle, .glass-btn) {
+  background: var(--day-sheen), var(--day-tint);
+  box-shadow: var(--day-rim), var(--day-shadow);
+  -webkit-backdrop-filter: var(--day-filter);
+  backdrop-filter: var(--day-filter);
+  color: var(--ink);
+  text-shadow: var(--glass-ink-halo);
+}
+html.lg-liquid[data-time='day'] :is(.nav .nav__lit, .hero__cv a, .hero__enter),
+html.lg-liquid[data-time='day']:not([data-motion='reduced']) :is(.motion-toggle, .glass-btn) {
+  backdrop-filter: blur(calc(1px + 3px * var(--g-p))) url(#lg-ripple) saturate(calc(1.02 + 0.12 * var(--g-p))) brightness(calc(1.02 + 0.05 * var(--g-p)));
+}
+html[data-time='day'] :is(.nav .nav__lit, .hero__cv a, .hero__enter):hover,
+html[data-time='day']:not([data-motion='reduced']) :is(.motion-toggle, .glass-btn):hover,
+html[data-time='day']:not([data-motion='reduced']) .glass-btn[aria-expanded='true'] {
+  background: var(--day-sheen), var(--day-tint-hover);
+  color: var(--night);
+}
+
+/* ---------- words straight on the field further on (only with motion on: with motion off the page is night) ---------- */
+html[data-time='day']:not([data-motion='reduced']) :is(.section__title--free, .contact__roles, .contact, .contact a) {
+  color: var(--ink);
+  text-shadow: var(--haze-halo);
+}
+/* by the marsh the trunks and their reflections are busy behind the words: a wider haze round them, no pane */
+html[data-time='day']:not([data-motion='reduced']) #contact :is(.section__title--free, .contact__roles, .contact, .contact a) {
+  text-shadow: var(--haze-halo-strong);
+}
+
+@media (forced-colors: active) {
+  html[data-time='day'] .hero__name {
+    background: none;
+    color: CanvasText;
+  }
+}
+
+/* ---------- cards by day: clear liquid glass, the field bending through it, black words ---------- */
+html[data-time='day']:not([data-motion='reduced']) :is(.card, .panel) {
+  --text: #0d0b08;
+  --text-2: #1a150e;
+  --text-3: #3b3123;
+  --dust: #3b3123;
+  --label: #5c4313;
+  --bone: #0d0b08;
+  --paper: #050403;
+  --line: rgb(40 30 15 / 0.28);
+  color: var(--text);
+  text-shadow: var(--glass-ink-halo);
+  background: var(--day-sheen), var(--day-tint);
+  box-shadow: var(--day-rim), var(--day-shadow);
+  -webkit-backdrop-filter: var(--day-filter);
+  backdrop-filter: var(--day-filter);
+}
+html.lg-liquid[data-time='day']:not([data-motion='reduced']) :is(.card, .panel) {
+  backdrop-filter: blur(calc(1px + 3px * var(--g-p))) url(#lg-ripple-soft) saturate(calc(1.02 + 0.12 * var(--g-p))) brightness(calc(1.02 + 0.05 * var(--g-p)));
+}
+html[data-time='day']:not([data-motion='reduced']) :is(.card, .panel):hover {
+  background: var(--day-sheen), var(--day-tint-hover);
+  box-shadow: var(--day-rim), 0 12px 34px -8px rgb(60 40 10 / calc(0.22 + 0.18 * var(--g-p)));
+}
+/* the flashlight's warm glow under the pointer reads as sun caught in the glass */
+html[data-time='day']:not([data-motion='reduced']) :is(.card, .panel)::before {
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgb(255 250 232 / 0.32), transparent 70%);
+}
+/* the main button in a card: dark smoked glass on the clear glass, light words */
+html[data-time='day']:not([data-motion='reduced']) .card .btn {
+  background: rgb(20 16 10 / 0.78);
+  color: #f4ead2;
+  text-shadow: none;
+  box-shadow:
+    inset 1px 1px 0.5px rgb(255 255 255 / 0.3),
+    inset -1px -1px 0.5px rgb(0 0 0 / 0.4),
+    0 6px 16px -8px rgb(0 0 0 / 0.6);
+}
+html[data-time='day']:not([data-motion='reduced']) .card .btn:hover {
+  background: rgb(10 8 5 / 0.9);
+}
+html[data-time='day']:not([data-motion='reduced']) .skills__list li.is-hi {
+  border-color: #6b5220;
+}
+
+/* the settings panel follows: clear glass, a little more frosted so its small words stay easy to read */
+html[data-time='day'] .glass-panel {
+  --text-2: #1a150e;
+  --text-3: #3b3123;
+  --label: #5c4313;
+  --bone: #0d0b08;
+  --paper: #050403;
+  color: #0d0b08;
+  text-shadow: var(--glass-ink-halo);
+  background: var(--day-sheen), rgb(255 250 238 / 0.22);
+  box-shadow: var(--day-rim), 0 14px 36px -8px rgb(60 42 12 / 0.32);
+  -webkit-backdrop-filter: blur(9px) saturate(1.05) brightness(1.04);
+  backdrop-filter: blur(9px) saturate(1.05) brightness(1.04);
+}
+html[data-time='day'] .glass-seg {
+  background: rgb(60 44 16 / 0.12);
+}
+html[data-time='day'] .glass-seg button[aria-checked='true'] {
+  background: rgb(20 16 10 / 0.86);
+  color: #f4ead2;
+  text-shadow: none;
+}
+html[data-time='day'] .glass-range::-webkit-slider-runnable-track {
+  background: rgb(60 44 16 / 0.16);
+}
+html[data-time='day'] .glass-range::-moz-range-track {
+  background: rgb(60 44 16 / 0.16);
+}
+html[data-time='day'] .glass-ticks span {
+  background: rgb(60 44 16 / 0.3);
+}
+html[data-time='day'] .glass-ticks span.is-on {
+  background: #1a150e;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-time='day'] :is(.nav .nav__lit, .hero__cv a, .hero__enter, .motion-toggle, .glass-btn, .card, .panel, .glass-panel) {
+    background: rgb(246 241 231 / 0.96) !important;
+  }
+}
