@@ -11,15 +11,15 @@
   --night-2: #12100c;
   --soot: #16130e;
   --line: #2c261d;
-  --bone: #ede3cf;
-  --paper: #f6f1e7;
+  --bone: #e9dabb; /* a beige white rather than a pure one */
+  --paper: #f1e5cb;
   --straw: #c9ad6a;
   --sepia: #d9c7a1;
   --dust: #9e8f74;
   --rust: #b0603a;
 
   --text: var(--bone);
-  --text-2: #cbbfa3; /* 10.9:1 on night */
+  --text-2: #cdbd9c; /* about 10.7:1 on night */
   --text-3: var(--dust);
   /* the small gold labels: the straw hue, lighter, so they keep 4.8:1 even on a card over lit grass under the pointer's glow (10.1:1 on night) */
   --label: #d2b672;

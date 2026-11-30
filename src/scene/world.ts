@@ -245,7 +245,7 @@ export function createWorld(
   scene.add(grass)
 
   // ---- ground ----
-  // the paths' earth: her photo-scanned ground (dusty sand and grit with pebbles, seamless, from CGTrader): its colour
+  // the paths' earth: a photo-scanned ground (dusty sand and grit with pebbles, seamless, from CGTrader): its colour
   // with the occlusion folded in, and its normal map (green up the picture). Its licence wants it out of visitors' reach,
   // so both come packed in one coded file and are unpacked in memory (pack.ts); flat procedural sand until then
   const dustTex = () => {

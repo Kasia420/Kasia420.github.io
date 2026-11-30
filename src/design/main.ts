@@ -10,6 +10,7 @@ import '../styles/base.css'
 import './design.css'
 import './glass.css'
 import './day.css'
+import './greet.css'
 
 import Lenis from 'lenis'
 import { arrow, bullets, extLink, mountCertificates, mountLanguages, mountPublications, mountSkills, newTabName } from '../components/entries'
@@ -1020,4 +1021,22 @@ if (!reducedMotion) {
     { threshold: 0.35 },
   )
   document.querySelectorAll('.card, .panel').forEach((n) => seen.observe(n))
+}
+
+// the greeting (index.html) lifts once the page is up and the word has had time to fill with colour; once a visit.
+// (A click, a key or the wheel lifts it at once, and it lifts by itself after a few seconds if this never runs.)
+{
+  const greet = document.getElementById('greet')
+  if (greet && !greet.hidden) {
+    write('session', 'kasia-cv:greeted', '1')
+    const since = performance.now() - Number(greet.dataset.at ?? performance.now())
+    const hold = matchMedia('(prefers-reduced-motion: reduce)').matches ? 900 : 2300
+    setTimeout(
+      () => {
+        greet.classList.add('is-out')
+        setTimeout(() => greet.remove(), 800)
+      },
+      Math.max(0, hold - since),
+    )
+  }
 }

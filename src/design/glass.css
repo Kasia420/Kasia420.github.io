@@ -17,7 +17,7 @@
   --g-p: 0.5;
   --g-tint: rgb(18 16 12 / calc(0.3 + 0.25 * var(--g-p)));
   --g-tint-hover: rgb(18 16 12 / calc(0.42 + 0.25 * var(--g-p)));
-  --g-card: rgb(12 11 8 / 0.68);
+  --g-card: rgb(14 12 9 / 0.5); /* clearer at night: the field shows through, the words still well above AA */
   --g-blur: calc(6px * var(--g-p));
   --g-blur-card: calc(14px * var(--g-p));
   --g-sat: calc(1 + 0.3 * var(--g-p));
@@ -148,11 +148,22 @@ html:not([data-motion='reduced']) .card .btn:hover {
   width: min(330px, calc(100vw - 2 * var(--gutter)));
   padding: 16px 18px 14px;
   border-radius: 20px;
-  background: var(--g-sheen), rgb(12 11 8 / 0.8);
+  /* never taller than the screen: it scrolls as one (Materials included) instead of being cut off at the bottom */
+  max-height: calc(100vh - 56px - 14px);
+  max-height: calc(100dvh - 56px - 14px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(201 173 106 / 0.45) transparent;
+  /* the same liquid glass as the cards, a little more frosted for its small words */
+  background: var(--g-sheen), rgb(14 12 9 / 0.58);
   color: var(--bone);
-  box-shadow: var(--g-rim), 0 12px 36px rgb(0 0 0 / 0.55);
-  -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: var(--g-rim), 0 12px 36px rgb(0 0 0 / 0.5);
+  -webkit-backdrop-filter: blur(calc(6px + 4px * var(--g-p))) saturate(1.2);
+  backdrop-filter: blur(calc(6px + 4px * var(--g-p))) saturate(1.2);
+}
+html.lg-liquid .glass-panel {
+  backdrop-filter: blur(calc(6px + 4px * var(--g-p))) url(#lg-ripple-soft) saturate(1.2);
 }
 .glass-panel[hidden] {
   display: none;
@@ -200,8 +211,8 @@ html:not([data-motion='reduced']) .card .btn:hover {
   gap: 8px;
   margin-bottom: 8px;
 }
-.glass-seg--levels {
-  display: grid;
+.glass-seg.glass-seg--levels {
+  display: grid; /* (two classes: .glass-seg below would otherwise make it a short inline row with a gap at its end) */
   grid-template-columns: repeat(5, 1fr);
 }
 .glass-seg--levels button {
@@ -389,10 +400,8 @@ html[data-text='off'] :is(.corner, .glass-panel, .motion-toggle) {
   cursor: pointer;
 }
 .glass-panel__materials ul {
-  max-height: 36vh;
   margin: 10px 0 8px;
   padding: 0 6px 0 16px;
-  overflow: auto;
 }
 .glass-panel__materials li {
   margin-bottom: 6px;

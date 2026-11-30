@@ -271,7 +271,7 @@ uniform vec3 uStraw;
 uniform float uFog;
 uniform vec3 uCorn; // the corn: its near and far ends (z) and the spacing of its rows
 uniform vec4 uTrack;
-uniform sampler2D uDust; // her photo-scanned earth: dusty sand and grit with pebbles, 2.2 m a side, seamless
+uniform sampler2D uDust; // the photo-scanned earth: dusty sand and grit with pebbles, 2.2 m a side, seamless
 uniform sampler2D uDustN; // its normal map (green up the picture)
 uniform float uDustOn; // 1 once both have loaded
 varying vec3 vWorld;

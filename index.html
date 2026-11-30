@@ -31,6 +31,50 @@
     <script type="module" src="/src/design/main.ts"></script>
   </head>
   <body>
+    <!-- the greeting: "Good morning" by day, "Good evening" at night ("Dzień dobry", "Dobry wieczór" on the Polish page),
+         once a visit, while the page loads (greet.css; main.ts lifts it). Day or night is worked out here, before anything
+         is drawn, with the same sums as main.ts, so the page never starts in the wrong one -->
+    <div class="greet" id="greet" aria-hidden="true" hidden>
+      <div class="greet__fog"></div>
+      <p class="greet__mark">K · F</p>
+      <p class="greet__word"></p>
+      <p class="greet__date"></p>
+    </div>
+    <script>
+      ;(() => {
+        const d = document.documentElement
+        const g = document.getElementById('greet')
+        const now = new Date()
+        let choice = null
+        let seen = false
+        try {
+          choice = localStorage.getItem('kasia-cv:time')
+          seen = sessionStorage.getItem('kasia-cv:greeted') === '1'
+        } catch {}
+        // sunrise to sunset at about 50 degrees north, an hour later in summer time
+        const n = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5)
+        const dec = -0.40911 * Math.cos(0.017214 * (n + 10))
+        const lat = 0.87266
+        const cosH = (Math.sin(-0.014486) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec))
+        const half = (Math.acos(Math.min(1, Math.max(-1, cosH))) * 12) / Math.PI
+        const winter = Math.max(new Date(now.getFullYear(), 0, 1).getTimezoneOffset(), new Date(now.getFullYear(), 6, 1).getTimezoneOffset())
+        const noon = 12 + (now.getTimezoneOffset() < winter ? 1 : 0)
+        const h = now.getHours() + now.getMinutes() / 60
+        const day = choice === 'day' || (choice !== 'night' && h > noon - half && h < noon + half)
+        d.dataset.time = day ? 'day' : 'night'
+        if (!g) return
+        if (seen) return g.remove()
+        const pl = d.lang === 'pl'
+        g.querySelector('.greet__word').textContent = pl ? (day ? 'Dzień dobry' : 'Dobry wieczór') : day ? 'Good morning' : 'Good evening'
+        g.querySelector('.greet__date').textContent = now.toLocaleDateString(pl ? 'pl-PL' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+        g.dataset.at = String(performance.now())
+        g.hidden = false
+        const lift = () => g.classList.add('is-out')
+        g.addEventListener('pointerdown', lift)
+        addEventListener('keydown', lift, { once: true })
+        addEventListener('wheel', lift, { once: true, passive: true })
+      })()
+    </script>
     <canvas class="world" aria-hidden="true"></canvas>
     <div class="flash" aria-hidden="true"></div>
     <a class="skip" href="#main">Skip to content</a>
