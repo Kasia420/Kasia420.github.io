@@ -717,7 +717,17 @@ void document.fonts.ready.then(() => {
   if (lenis) lenis.scrollTo(y, { immediate: true, force: true })
   else window.scrollTo(0, y)
 })
-window.addEventListener('resize', relayoutSoon)
+// on a phone the address bar comes and goes as the page scrolls, changing only the height a little: the walk stays laid
+// out as it is (laying it out again mid-scroll would make it stumble)
+let laidW = window.innerWidth
+let laidH = window.innerHeight
+window.addEventListener('resize', () => {
+  const barOnly = matchMedia('(pointer: coarse)').matches && window.innerWidth === laidW && Math.abs(window.innerHeight - laidH) < 160
+  if (barOnly) return
+  laidW = window.innerWidth
+  laidH = window.innerHeight
+  relayoutSoon()
+})
 
 // ---- the camera flash (at most about twice a second) ----
 const flashEl = $('.flash')
@@ -791,9 +801,10 @@ const askPhoto = (): void => {
   photoAsked = true
   new Image().src = FAMILY_PHOTO
 }
-// with the words gone, the air over the far field shimmers with heat (only then: it would blur the reading otherwise)
+// with the words gone, the air over the far field shimmers with heat (only then: it would blur the reading otherwise), and
+// Leatherface is out there (only then: the CV itself stays an ordinary CV)
 const whenBare = (): void => {
-  world?.setShimmer(html.dataset.text === 'off')
+  world?.setAlone(html.dataset.text === 'off')
   if (html.dataset.text === 'off') askPhoto()
   onDeep()
 }

@@ -996,13 +996,34 @@ function ribbon(rows: number[]): THREE.BufferGeometry {
   return g
 }
 
+/** Let the page get on with whatever is waiting (drawing, scrolling, a click), then carry on: a message to itself rather
+ *  than a timer, which a tab in the background would hold back for a whole second each time. */
+const nextTask = (): Promise<void> =>
+  new Promise((done) => {
+    const ch = new MessageChannel()
+    ch.port1.onmessage = () => {
+      ch.port1.close()
+      done()
+    }
+    ch.port2.postMessage(0)
+  })
+
+/** One piece of the cornfield (cornGeometry): its stalks or its leaves, the box they can reach, and how many there are. */
+export interface CornPiece {
+  geo: THREE.InstancedBufferGeometry
+  box: THREE.Box3
+  count: number
+  z: number
+}
+const CORN_PIECE = 8 // metres of the walk to a piece of the cornfield
+
 /**
  * Rows of corn from zNear to zFar (zNear > zFar), either side of a path down the
  * middle; a few gaps, a few stalks broken or fallen. `density` thins it on phones,
  * `wide` is how far out the field runs either side, and on the right everything past
  * the path's own rows starts earlier, at `besideZ` (behind the church).
  */
-export function cornGeometry(
+export async function cornGeometry(
   zNear: number,
   zFar: number,
   density = 1,
@@ -1010,7 +1031,15 @@ export function cornGeometry(
   besideZ = zNear,
   hollow?: { x: number; z: number },
   bend: (z: number) => number = () => 0,
-): { stalks: THREE.InstancedBufferGeometry; leaves: THREE.InstancedBufferGeometry } {
+): Promise<{ stalks: CornPiece[]; leaves: CornPiece[] }> {
+  // a field of some hundred thousand leaves takes a moment to make: the page is let go every few milliseconds meanwhile,
+  // so the walk never stalls while it is made
+  let slice = performance.now()
+  const breathe = async (): Promise<void> => {
+    if (performance.now() - slice < 6) return
+    await nextTask()
+    slice = performance.now()
+  }
   const r = mulberry32(1313)
   const re = mulberry32(5150)
   // where someone stands in the corn: the spot under him, and a narrow wedge of missing stalks from him toward the path
@@ -1043,6 +1072,7 @@ export function cornGeometry(
       const end = band ? Math.max(zFar + r() * 2.5, start - 18 - r() * 5) : zFar + r() * 2.5
       const st = band ? step * 1.3 : step
       const thin = 0.03 + 0.6 * Math.max(0, (x0 - (wide - 20)) / 20) // the odd gap, more of them toward the far edge
+      await breathe()
       for (let z = start; z > end; z -= st) {
         if (r() < thin) continue
         const x = side * (x0 + (r() - 0.5) * g * 0.9)
@@ -1120,20 +1150,55 @@ export function cornGeometry(
     S.phase.push(r() * Math.PI * 2)
     S.tone.push(0.75 + r() * 0.25)
   }
-  const inst = (base: THREE.BufferGeometry, attrs: Record<string, [number[], number]>) => {
-    const g = new THREE.InstancedBufferGeometry()
-    g.index = base.index
-    g.setAttribute('position', base.getAttribute('position'))
-    let count = 0
-    for (const [name, [data, size]] of Object.entries(attrs)) {
-      g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(data), size))
-      count = data.length / size
+  // cut into pieces: a few metres of the walk each, the near rows left and right, the band further out, so that
+  // what lies behind the viewer or out of view is not drawn at all. Within a piece the order is shuffled, so that drawing
+  // only the first part of it thins it evenly (far off, in the haze: world.ts)
+  const inst = async (base: THREE.BufferGeometry, attrs: Record<string, [number[], number]>): Promise<CornPiece[]> => {
+    const roots = attrs.aRoot[0]
+    const bins = new Map<string, number[]>()
+    for (let i = 0; i < roots.length / 3; i++) {
+      if ((i & 8191) === 0) await breathe()
+      const x = roots[i * 3]
+      const z = roots[i * 3 + 2]
+      const key = `${Math.floor((zNear - z) / CORN_PIECE)}|${Math.abs(x) >= 12 ? 'far' : x < 0 ? 'l' : 'r'}`
+      let bin = bins.get(key)
+      if (!bin) bins.set(key, (bin = []))
+      bin.push(i)
     }
-    g.instanceCount = count
-    return g
+    const mix = mulberry32(77)
+    const pieces: CornPiece[] = []
+    for (const ids of bins.values()) {
+      await breathe()
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(mix() * (i + 1))
+        ;[ids[i], ids[j]] = [ids[j], ids[i]]
+      }
+      const g = new THREE.InstancedBufferGeometry()
+      g.index = base.index
+      g.setAttribute('position', base.getAttribute('position'))
+      for (const [name, [data, size]] of Object.entries(attrs)) {
+        const out = new Float32Array(ids.length * size)
+        ids.forEach((id, k) => {
+          for (let c = 0; c < size; c++) out[k * size + c] = data[id * size + c]
+        })
+        g.setAttribute(name, new THREE.InstancedBufferAttribute(out, size))
+      }
+      g.instanceCount = ids.length
+      // how far its stalks and leaves can reach from their roots: a broken stalk leaning right over, a long leaf
+      const box = new THREE.Box3()
+      const p = new THREE.Vector3()
+      for (const id of ids) box.expandByPoint(p.set(roots[id * 3], 0, roots[id * 3 + 2]))
+      box.min.add(p.set(-3.6, 0, -3.6))
+      box.max.add(p.set(3.6, 5.6, 3.6))
+      g.boundingBox = box
+      g.boundingSphere = box.getBoundingSphere(new THREE.Sphere())
+      pieces.push({ geo: g, box, count: ids.length, z: (box.min.z + box.max.z) / 2 })
+    }
+    return pieces.sort((a, b) => b.z - a.z) // from the near end of the field to the far one, as the walk goes
   }
+  await breathe()
   return {
-    stalks: inst(ribbon([0, 0.45, 0.88, 0.95, 1]), {
+    stalks: await inst(ribbon([0, 0.45, 0.88, 0.95, 1]), {
       aRoot: [S.root, 3],
       aHeight: [S.height, 1],
       aLean: [S.lean, 1],
@@ -1141,7 +1206,7 @@ export function cornGeometry(
       aPhase: [S.phase, 1],
       aTone: [S.tone, 1],
     }),
-    leaves: inst(ribbon([0, 0.12, 0.26, 0.42, 0.58, 0.76, 1]), { // enough rows that a leaf arches smoothly, no elbows
+    leaves: await inst(ribbon([0, 0.12, 0.26, 0.42, 0.58, 0.76, 1]), { // enough rows that a leaf arches smoothly, no elbows
       aRoot: [L.root, 3],
       aY: [L.y, 1],
       aYaw: [L.yaw, 1],

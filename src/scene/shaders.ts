@@ -34,6 +34,7 @@ uniform float uDusk; // by day, near sunset or sunrise (Auto, by the visitor's c
 const vec3 NIGHT = vec3(0.0392, 0.0353, 0.0275);
 // the flashlight: a soft round pool in screen space (squashed a little vertically); none by day
 float pool() {
+  if (uDay >= 1.0) return 0.0; // (worked out only when it can show: the branches on uDay here are the same for every pixel)
   vec2 d = (gl_FragCoord.xy - uLightPx) * vec2(1.0, 1.25);
   return pow(max(0.0, 1.0 - length(d) / uR), 1.8) * 0.5 * (1.0 - uDay); // a small torch, not a lorry's headlights
 }
@@ -58,12 +59,13 @@ vec3 dayAt() {
   float disc = 1.0 - smoothstep(0.03, 0.036, r);
   return c + mix(vec3(1.0, 1.0, 0.97), vec3(1.0, 0.82, 0.6), uGold) * (disc * 1.3 + exp(-r * 16.0) * 0.6) * uBlind;
 }
-vec3 skyAt() { return mix(nightAt(), dayAt(), uDay); }
+vec3 skyAt() { return uDay <= 0.0 ? nightAt() : uDay >= 1.0 ? dayAt() : mix(nightAt(), dayAt(), uDay); }
 // by day, two lights: the warm sun, and the pale, faintly cool sky that fills the shade (as on a hazy afternoon)
 vec3 sunLight() { return mix(mix(vec3(1.08, 0.94, 0.72), vec3(1.2, 0.8, 0.52), uGold), vec3(1.25, 0.55, 0.25), uDusk); }
 vec3 skyLight() { return mix(mix(vec3(0.74, 0.78, 0.84), vec3(0.84, 0.68, 0.6), uGold), vec3(0.52, 0.36, 0.4), uDusk); }
 // looking into the sun, grass and leaves glow at the edges, lit from behind: strongest near the sun's place on screen
 float backlit() {
+  if (uDay <= 0.0) return 0.0;
   vec2 s = (gl_FragCoord.xy - uSunPx) / max(uRes.y, 1.0);
   return exp(-length(s) * 2.4) * (0.35 + 0.65 * max(uSunFacing, 0.0)) * uDay;
 }
@@ -84,7 +86,7 @@ vec3 graded(vec3 c) {
 vec3 fogged(vec3 c, float f) {
   f = pow(f, 1.0 + 0.6 * uDay); // thicker air by day
   vec3 o = mix(skyAt(), c, f);
-  o = mix(o, graded(o), uDay);
+  if (uDay > 0.0) o = mix(o, graded(o), uDay);
   float g = grain();
   return max(o * (1.0 + g * mix(0.18, 0.1, uDay)) + g * mix(0.014, 0.035, uDay), 0.0);
 }`
@@ -108,6 +110,17 @@ float vnoise(vec3 x) {
   float h = hash13(i + vec3(0.0, 1.0, 1.0));
   float k = hash13(i + vec3(1.0, 1.0, 1.0));
   return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), mix(mix(e, g, f.x), mix(h, k, f.x), f.y), f.z);
+}
+// the same as vnoise(vec3(x, z)) for a whole-number z, at half the cost: only the one layer of the lattice it lies on
+float vnoise2(vec2 x, float z) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash13(vec3(i, z));
+  float b = hash13(vec3(i + vec2(1.0, 0.0), z));
+  float c = hash13(vec3(i + vec2(0.0, 1.0), z));
+  float d = hash13(vec3(i + vec2(1.0, 1.0), z));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 float fbm(vec3 p) {
   return 0.55 * vnoise(p) + 0.3 * vnoise(p * 2.03 + 11.0) + 0.15 * vnoise(p * 4.07 + 23.0);
@@ -161,6 +174,25 @@ void main() {
   float back = mod(uCamZ + 4.0 - aOffset.z, uTile);
   base.z = uCamZ + 4.0 - back;
   vEdge = 1.0 - smoothstep(uTile - 14.0, uTile - 3.0, back); // fade in at the far edge instead of popping
+  // a tuft out of view (to the sides, behind the viewer, below the view while it looks up into the sky) is not worked out
+  // at all: a good part of the strip of grass is never on screen. Its root and a point 5 m above it, seen from the
+  // camera, with a margin (about 2.7 m) for the widest, tallest tufts and their sway
+  {
+    vec3 r0 = (viewMatrix * vec4(base, 1.0)).xyz;
+    vec3 r1 = (viewMatrix * vec4(base + vec3(0.0, 5.0, 0.0), 1.0)).xyz;
+    const float M = 3.5;
+    float tx = 1.0 / projectionMatrix[0][0];
+    float ty = 1.0 / projectionMatrix[1][1];
+    float d0 = -r0.z, d1 = -r1.z;
+    bool behind = d0 < -M && d1 < -M;
+    bool aside = (r0.x > d0 * tx + M && r1.x > d1 * tx + M) || (r0.x < -(d0 * tx + M) && r1.x < -(d1 * tx + M));
+    bool belowOrAbove = (r0.y < -(d0 * ty + M) && r1.y < -(d1 * ty + M)) || (r0.y > d0 * ty + M && r1.y > d1 * ty + M);
+    if (behind || aside || belowOrAbove) {
+      vH = 0.0; vTone = 0.0; vDist = 0.0; vHead = 0.0; vReed = 0.0;
+      gl_Position = vec4(0.0, 0.0, 2.0, 1.0); // outside the view: the tuft's triangles are dropped
+      return;
+    }
+  }
   // tall reeds behind the fence
   float inZ = (1.0 - smoothstep(uReed.x - 6.0, uReed.x, base.z)) * smoothstep(uReed.y, uReed.y + 6.0, base.z);
   float reed = inZ * smoothstep(uReed.z, uReed.z + 0.5, base.x) * uReed.w;
@@ -189,7 +221,7 @@ void main() {
              * (1.0 - (1.0 - smoothstep(uPath.x - 3.0, uPath.x, base.z)) * smoothstep(uPath.y, uPath.y + 3.0, base.z)
                     * mix(0.5, 0.78, 1.0 - smoothstep(uPath.z * 0.7, uPath.z, abs(base.x - bendX(base.z)))))
              // dry grass grows in clumps, thinner between them (never bare), and tallest along the shoulders of the path
-             * mix(0.62, 1.22, smoothstep(0.2, 0.8, vnoise(vec3(base.xz * 0.11, 4.0))))
+             * mix(0.62, 1.22, smoothstep(0.2, 0.8, vnoise2(base.xz * 0.11, 4.0)))
              * (1.0 - 0.8 * trackAt(base.xz)) // worn down along the track to the house
              * (1.0 - 0.72 * smoothstep(uCowZone.x - 1.0, uCowZone.x + 1.0, base.x) * (1.0 - smoothstep(uCowZone.y - 1.5, uCowZone.y + 1.5, base.x))
                             * smoothstep(uCowZone.z - 3.0, uCowZone.z, base.z) * (1.0 - smoothstep(uCowZone.w, uCowZone.w + 3.0, base.z))) // the cows' pasture
@@ -280,7 +312,7 @@ varying vec3 vWorld;
 vec3 dustAt(vec2 p, float wear, out vec3 n) {
   vec2 uv1 = vec2(p.x, -p.y) / 2.2;
   vec2 uv2 = mat2(0.8, 0.6, -0.6, 0.8) * uv1 * 0.63 + vec2(0.37, 0.71);
-  float k = smoothstep(0.35, 0.65, vnoise(vec3(p * 0.18, 41.0)));
+  float k = smoothstep(0.35, 0.65, vnoise2(p * 0.18, 41.0));
   float bias = wear * 2.5;
   vec3 a = mix(texture2D(uDust, uv1, bias).rgb, texture2D(uDust, uv2, bias).rgb, k);
   vec3 n1 = texture2D(uDustN, uv1, bias).xyz * 2.0 - 1.0;
@@ -338,35 +370,41 @@ void main() {
   if (uShore.y > 0.5 && vWorld.z < shoreAt(vWorld.x) - 0.25) discard; // the water takes over
   float d = distance(vWorld, cameraPosition);
   vec3 c = uSoil * 0.35 + uStraw * (0.12 * pool() + 0.22 * uFlash);
-  // by day: dry, dusty earth, baked and cracked, on the trodden path; everywhere else a mat of dead, flattened
-  // grass between the blades, so the sun finds no bare patches
-  float crack = (1.0 - smoothstep(0.012, 0.045, cracked(vWorld.xz * 1.3))) * (1.0 - smoothstep(9.0, 20.0, d));
-  vec3 earth = (uSoil * 1.6 + uStraw * 0.24) * (0.85 + 0.25 * fbm(vec3(vWorld.xz * 0.6, 3.0)));
   float near = 1.0 - smoothstep(6.0, 22.0, d); // the fine straws blur into one colour further off
-  float straws = 0.5 * (vnoise(vec3(vWorld.xz * vec2(9.0, 2.3), 7.0)) + vnoise(vec3(vWorld.xz * vec2(2.6, 8.5), 9.0)));
-  straws = mix(0.5, straws, near);
-  vec3 thatch = mix(uSoil * 1.2 + uStraw * 0.3, uStraw * 0.92, smoothstep(0.25, 0.8, straws)) * (0.88 + 0.2 * fbm(vec3(vWorld.xz * 0.35, 5.0)));
   float px = vWorld.x - bendX(vWorld.z); // across the path (it winds through the corn)
-  float path = 1.0 - smoothstep(1.0, 2.2, abs(px));
-  // the path by day: pale, sun-baked sand (#e8d6b8 to #d9c29e), rippled across, pitted with pebbles, two ruts worn along
-  // it; the ripples catch the low sun on the side facing it, as a deep normal map would
   float ax = abs(px);
-  float rip = sin(vWorld.z * 6.5 + vnoise(vec3(vWorld.xz * 1.2, 2.0)) * 4.0);
-  float pebbles = smoothstep(0.8, 0.9, vnoise(vec3(vWorld.xz * 13.0, 4.0))) * near;
-  vec3 sand = mix(vec3(0.82, 0.74, 0.6), vec3(0.74, 0.64, 0.5), (0.5 + 0.5 * rip) * near); // not bleached out
-  sand *= 1.0 + 0.1 * cos(vWorld.z * 6.5 + vnoise(vec3(vWorld.xz * 1.2, 2.0)) * 4.0) * sign(-uSunDir.z) * near; // lit slopes
-  sand *= 1.0 - 0.2 * (1.0 - smoothstep(0.0, 0.22, abs(ax - 0.72))); // the ruts
-  sand = mix(sand, sand * 0.6, pebbles);
-  sand *= (0.86 + 0.22 * fbm(vec3(vWorld.xz * 0.5, 6.0))) * (1.0 - 0.07 * crack); // the cracks only faint
-  // the scanned earth instead, once loaded: real grit, dust and pebbles, the relief lit by the low sun; the ruts worn smooth
-  if (uDay * uDustOn > 0.001) { // (only by day: at night nothing shows the open path's sand)
-    vec3 dn;
-    float rutWear = 1.0 - smoothstep(0.05, 0.3, abs(ax - 0.72));
-    vec3 dust = dustAt(vWorld.xz, rutWear, dn) * vec3(1.22, 1.17, 1.1) * (0.88 + 0.2 * fbm(vec3(vWorld.xz * 0.5, 6.0)));
-    dust *= mix(1.0, reliefLit(dn), 0.85) * (1.0 - 0.14 * rutWear);
-    sand = mix(sand, dust, uDustOn);
+  // by day: dry, dusty earth, baked and cracked, on the trodden path; everywhere else a mat of dead, flattened
+  // grass between the blades, so the sun finds no bare patches (worked out only by day: at night none of it shows)
+  if (uDay > 0.0) {
+    float crack = d < 20.0 ? (1.0 - smoothstep(0.012, 0.045, cracked(vWorld.xz * 1.3))) * (1.0 - smoothstep(9.0, 20.0, d)) : 0.0;
+    float straws = near > 0.0 ? 0.5 * (vnoise2(vWorld.xz * vec2(9.0, 2.3), 7.0) + vnoise2(vWorld.xz * vec2(2.6, 8.5), 9.0)) : 0.5;
+    straws = mix(0.5, straws, near);
+    vec3 thatch = mix(uSoil * 1.2 + uStraw * 0.3, uStraw * 0.92, smoothstep(0.25, 0.8, straws)) * (0.88 + 0.2 * fbm(vec3(vWorld.xz * 0.35, 5.0)));
+    float path = 1.0 - smoothstep(1.0, 2.2, ax);
+    // the path by day: pale, sun-baked sand (#e8d6b8 to #d9c29e), rippled across, pitted with pebbles, two ruts worn along
+    // it; the ripples catch the low sun on the side facing it, as a deep normal map would
+    vec3 sand = vec3(0.0);
+    if (path > 0.0) {
+      float ripN = vnoise2(vWorld.xz * 1.2, 2.0) * 4.0;
+      float rip = sin(vWorld.z * 6.5 + ripN);
+      float pebbles = near > 0.0 ? smoothstep(0.8, 0.9, vnoise2(vWorld.xz * 13.0, 4.0)) * near : 0.0;
+      sand = mix(vec3(0.82, 0.74, 0.6), vec3(0.74, 0.64, 0.5), (0.5 + 0.5 * rip) * near); // not bleached out
+      sand *= 1.0 + 0.1 * cos(vWorld.z * 6.5 + ripN) * sign(-uSunDir.z) * near; // lit slopes
+      sand *= 1.0 - 0.2 * (1.0 - smoothstep(0.0, 0.22, abs(ax - 0.72))); // the ruts
+      sand = mix(sand, sand * 0.6, pebbles);
+      float grit = fbm(vec3(vWorld.xz * 0.5, 6.0));
+      sand *= (0.86 + 0.22 * grit) * (1.0 - 0.07 * crack); // the cracks only faint
+      // the scanned earth instead, once loaded: real grit, dust and pebbles, the relief lit by the low sun; the ruts worn smooth
+      if (uDustOn > 0.0) {
+        vec3 dn;
+        float rutWear = 1.0 - smoothstep(0.05, 0.3, abs(ax - 0.72));
+        vec3 dust = dustAt(vWorld.xz, rutWear, dn) * vec3(1.22, 1.17, 1.1) * (0.88 + 0.2 * grit);
+        dust *= mix(1.0, reliefLit(dn), 0.85) * (1.0 - 0.14 * rutWear);
+        sand = mix(sand, dust, uDustOn);
+      }
+    }
+    c = mix(c, mix(thatch, sand, path), uDay);
   }
-  c = mix(c, mix(thatch, sand, path), uDay);
   // the path through the corn, as in her photograph: dark earth, two ruts worn along it, littered with broken leaves,
   // husks and bits of stalk, pale where the light falls on them; the ruts barer
   float inCorn = smoothstep(uCorn.y - 1.0, uCorn.y + 3.0, vWorld.z) * (1.0 - smoothstep(uCorn.x - 3.0, uCorn.x + 4.0, vWorld.z));
@@ -381,13 +419,16 @@ void main() {
     vec3 earthC = dustAt(vWorld.xz + 13.7, max(rut, 0.45 * centre), cn);
     float rel = mix(1.0, reliefLit(cn), 0.8);
     float eL = mix(1.0, dot(earthC, vec3(0.333)) / 0.574 * rel, uDustOn); // its grit and pebbles, for the night's soil
-    float l1 = strokes(vWorld.xz, 0.34, 0.28, 0.024, 3.0);
-    float l2 = strokes(vWorld.xz + 7.3, 0.17, 0.13, 0.012, 11.0);
-    float l3 = strokes(vWorld.xz + 3.1, 0.62, 0.42, 0.05, 19.0); // whole leaves and husks
-    float l4 = strokes(vWorld.xz + 1.7, 0.25, 0.22, 0.018, 27.0);
-    float litter = max(max(l1, l2 * 0.85), max(l3 * 0.9, l4 * 0.8)) * (1.0 - 0.8 * rut) * mix(0.7, 1.0, sides);
-    litter = max(litter, sides * (0.45 + 0.25 * vnoise(vec3(vWorld.xz * 3.0, 33.0)))); // the sides matted with straw
-    litter = mix(mix(0.3, 0.6, sides) * (1.0 - 0.6 * rut), litter, near); // further off: an even scatter, no shimmer
+    float litter = mix(0.3, 0.6, sides) * (1.0 - 0.6 * rut); // further off: an even scatter, no shimmer
+    if (near > 0.0) { // close by, each straw and leaf
+      float l1 = strokes(vWorld.xz, 0.34, 0.28, 0.024, 3.0);
+      float l2 = strokes(vWorld.xz + 7.3, 0.17, 0.13, 0.012, 11.0);
+      float l3 = strokes(vWorld.xz + 3.1, 0.62, 0.42, 0.05, 19.0); // whole leaves and husks
+      float l4 = strokes(vWorld.xz + 1.7, 0.25, 0.22, 0.018, 27.0);
+      float close = max(max(l1, l2 * 0.85), max(l3 * 0.9, l4 * 0.8)) * (1.0 - 0.8 * rut) * mix(0.7, 1.0, sides);
+      close = max(close, sides * (0.45 + 0.25 * vnoise2(vWorld.xz * 3.0, 33.0))); // the sides matted with straw
+      litter = mix(litter, close, near);
+    }
     vec3 soil = vec3(0.2, 0.15, 0.11) * mix(0.78 + 0.44 * fbm(vec3(vWorld.xz * 2.0, 21.0)), eL, uDustOn) * (1.0 - 0.45 * rut) * mix(1.0, 0.72, centre);
     vec3 straw = vec3(0.86, 0.79, 0.64) * (0.8 + 0.3 * hash13(vec3(floor(vWorld.xz * 6.0), 5.0)));
     vec3 ground = mix(soil, straw, litter) * (1.0 + 0.15 * sides) * (1.0 - 0.35 * lip);
@@ -399,22 +440,30 @@ void main() {
   }
   // the track to the house: bare, packed earth, a little darker where feet have gone most
   float tr = trackAt(vWorld.xz);
-  vec3 packed = vec3(0.6, 0.5, 0.37) * (0.82 + 0.26 * fbm(vec3(vWorld.xz * 0.9, 12.0)));
-  if (uDay * uDustOn > 0.001) {
-    vec3 tn;
-    vec3 trackEarth = dustAt(vWorld.xz + 5.3, 0.55, tn) * vec3(1.0, 0.92, 0.8) * mix(1.0, reliefLit(tn), 0.7); // trodden hard: worn smooth
-    packed = mix(packed, trackEarth * (0.82 + 0.26 * fbm(vec3(vWorld.xz * 0.9, 12.0))), uDustOn);
+  if (tr > 0.0) {
+    vec3 packed = c;
+    if (uDay > 0.0) {
+      float worn = 0.82 + 0.26 * fbm(vec3(vWorld.xz * 0.9, 12.0));
+      packed = vec3(0.6, 0.5, 0.37) * worn;
+      if (uDustOn > 0.0) {
+        vec3 tn;
+        vec3 trackEarth = dustAt(vWorld.xz + 5.3, 0.55, tn) * vec3(1.0, 0.92, 0.8) * mix(1.0, reliefLit(tn), 0.7); // trodden hard: worn smooth
+        packed = mix(packed, trackEarth * worn, uDustOn);
+      }
+    }
+    c = mix(c, mix(c * 0.85, packed, uDay), tr * 0.8);
   }
-  c = mix(c, mix(c * 0.85, packed, uDay), tr * 0.8);
   // under the corn: dark ploughed soil, ridged along the rows (the stalks stand on the ridges), lumpy with clods; the
   // ridges' tops bleached by the sun
-  float ragged = vnoise(vec3(vWorld.x * 0.4, 0.0, 9.0)) * 3.0; // a ragged start and end, like the corn's, never a straight line
-  float field = smoothstep(uCorn.y - 1.0, uCorn.y + 3.0, vWorld.z + ragged) * (1.0 - smoothstep(uCorn.x - 3.0, uCorn.x + 4.0, vWorld.z - ragged))
-              * smoothstep(1.05, 1.35, ax);
-  float ridge = mix(0.5, 0.5 + 0.5 * cos(6.28318 * (ax - 1.25) / uCorn.z), near);
-  float clods = vnoise(vec3(vWorld.xz * 5.0, 8.0));
-  vec3 furrow = mix(vec3(0.16, 0.12, 0.085), vec3(0.55, 0.46, 0.34), pow(ridge, 1.6)) * (0.8 + 0.35 * clods);
-  c = mix(c, mix(c * (0.7 + 0.5 * ridge), furrow, uDay), field);
+  if (vWorld.z < uCorn.x + 7.0 && vWorld.z > uCorn.y - 4.0 && ax > 1.05) {
+    float ragged = vnoise2(vec2(vWorld.x * 0.4, 0.0), 9.0) * 3.0; // a ragged start and end, like the corn's, never a straight line
+    float field = smoothstep(uCorn.y - 1.0, uCorn.y + 3.0, vWorld.z + ragged) * (1.0 - smoothstep(uCorn.x - 3.0, uCorn.x + 4.0, vWorld.z - ragged))
+                * smoothstep(1.05, 1.35, ax);
+    float ridge = mix(0.5, 0.5 + 0.5 * cos(6.28318 * (ax - 1.25) / uCorn.z), near);
+    vec3 furrow = vec3(0.0);
+    if (uDay > 0.0) furrow = mix(vec3(0.16, 0.12, 0.085), vec3(0.55, 0.46, 0.34), pow(ridge, 1.6)) * (0.8 + 0.35 * vnoise2(vWorld.xz * 5.0, 8.0));
+    c = mix(c, mix(c * (0.7 + 0.5 * ridge), furrow, uDay), field);
+  }
   gl_FragColor = vec4(fogged(c, exp(-uFog * d)), 1.0);
 }`
 
@@ -551,10 +600,10 @@ void main() {
       bare = mix(uBare, vec3(0.5, 0.48, 0.44), 0.55);
     }
     if (m == 8) peel = 1.0 - 0.75 * smoothstep(0.7, 0.78, flake); // the paint almost all gone, a few patches left
-    vec3 wood = bare * (0.8 + 0.3 * vnoise(vec3((vObj.x + vObj.z) * 30.0, vObj.y * 2.0, 0.0)));
+    vec3 wood = bare * (0.8 + 0.3 * vnoise2(vec2((vObj.x + vObj.z) * 30.0, vObj.y * 2.0), 0.0));
     col = mix(uPaint * tone, wood, peel);
     // grime running down, dirt splashed up from the ground
-    float streak = vnoise(vec3((vObj.x + vObj.z) * 9.0, vObj.y * 0.35, 3.0));
+    float streak = vnoise2(vec2((vObj.x + vObj.z) * 9.0, vObj.y * 0.35), 3.0);
     col *= lap * (1.0 - 0.3 * smoothstep(0.45, 0.8, streak)) * mix(0.45, 1.0, smoothstep(0.0, 0.7, vObj.y));
     paint = 1.0 - peel;
   } else if (m == 1) {
@@ -599,7 +648,7 @@ void main() {
     stone = mix(stone, vec3(0.2, 0.18, 0.15), joint);
     float plaster = smoothstep(0.42, 0.5, fbm(vObj * vec3(2.2, 2.6, 2.2) + 2.0));
     col = mix(stone, vec3(0.74, 0.7, 0.62) * (0.85 + 0.2 * fbm(vObj * 11.0)), plaster);
-    col *= 1.0 - 0.35 * smoothstep(0.55, 0.85, vnoise(vec3((vObj.x + vObj.z) * 7.0, vObj.y * 0.5, 2.0)));
+    col *= 1.0 - 0.35 * smoothstep(0.55, 0.85, vnoise2(vec2((vObj.x + vObj.z) * 7.0, vObj.y * 0.5), 2.0));
     paint = plaster * 0.6;
   } else if (m == 10) {
     // broken boards: weathered planks, silvered and split, a few scraps of old whitewash; some gone or snapped off,
@@ -616,7 +665,7 @@ void main() {
     col *= (0.6 + 0.4 * smoothstep(0.0, 0.16, t)) * (0.62 + 0.38 * smoothstep(0.0, 0.025, min(u, 1.0 - u)));
     float rot = smoothstep(0.55, 0.8, fbm(vObj * 0.45 + 13.0)) + 0.6 * (1.0 - smoothstep(0.0, 1.1, vObj.y));
     float gone = step(0.975 - 0.12 * rot, id); // a few whole boards missing, more where the rot has spread
-    gone = max(gone, step(0.9, hash13(vec3(row, seg, 3.0))) * step(u, 0.2 + 0.35 * vnoise(vec3(row * 3.1, seg, 1.0)))); // snapped off part way
+    gone = max(gone, step(0.9, hash13(vec3(row, seg, 3.0))) * step(u, 0.2 + 0.35 * vnoise2(vec2(row * 3.1, seg), 1.0))); // snapped off part way
     col = mix(col, vec3(0.06, 0.05, 0.04), gone); // the dark inside, behind the gap
     // far off, where a board is only a pixel or two high, the boards blur into their average instead of flickering
     float tiny = smoothstep(0.25, 0.7, fwidth(by));
@@ -696,12 +745,12 @@ void main() {
   vec2 q = vUv;
   float border = min(min(q.x, 1.0 - q.x) * 2.0, min(q.y, 1.0 - q.y)); // 0 at the edge (the plaque is twice as wide as tall)
   float rust = smoothstep(0.55, 0.78, fbm(vec3(q * vec2(9.0, 4.5), 2.0)) + 0.45 * (1.0 - smoothstep(0.0, 0.2, border)));
-  c = mix(c, vec3(0.36, 0.17, 0.08) * (0.7 + 0.5 * vnoise(vec3(q * 40.0, 1.0))), rust * 0.8);
+  c = mix(c, vec3(0.36, 0.17, 0.08) * (0.7 + 0.5 * vnoise2(q * 40.0, 1.0)), rust * 0.8);
   float l = dot(c, vec3(0.3, 0.59, 0.11));
-  float chip = step(0.62, l) * smoothstep(0.55, 0.75, vnoise(vec3(q * vec2(70.0, 35.0), 7.0)));
+  float chip = step(0.62, l) * smoothstep(0.55, 0.75, vnoise2(q * vec2(70.0, 35.0), 7.0));
   c = mix(c, vec3(0.3, 0.2, 0.13), chip * 0.85); // the white figures flaking
-  c = mix(c, c * 1.2 + 0.04, smoothstep(0.93, 0.99, vnoise(vec3(q.x * 60.0, q.y * 5.0, 3.0))) * 0.5); // scratches
-  c *= 1.0 - 0.25 * smoothstep(0.6, 0.9, vnoise(vec3(q.x * 30.0, q.y * 1.5, 5.0))) * (1.0 - q.y); // rain streaks
+  c = mix(c, c * 1.2 + 0.04, smoothstep(0.93, 0.99, vnoise2(vec2(q.x * 60.0, q.y * 5.0), 3.0)) * 0.5); // scratches
+  c *= 1.0 - 0.25 * smoothstep(0.6, 0.9, vnoise2(vec2(q.x * 30.0, q.y * 1.5), 5.0)) * (1.0 - q.y); // rain streaks
   c *= 0.72 + 0.28 * smoothstep(0.0, 0.08, border);
   l = dot(c, vec3(0.3, 0.59, 0.11));
   c = mix(c, mix(vec3(l), vec3(0.76, 0.7, 0.6), 0.35), 0.45 * uDay); // by day: sun-faded, chalky
@@ -968,9 +1017,9 @@ void main() {
   if (vEar < 0.5) {
     // a blade: torn and holed where it has dried (cut out sharp rather than see-through), a pale midrib, fine veins
     // running along it, the margins and the tip dried and bleached
-    float rag = vnoise(vec3(t * 16.0, vTone * 37.0, 1.0));
+    float rag = vnoise2(vec2(t * 16.0, vTone * 37.0), 1.0);
     if (a > 0.72 + 0.28 * rag - 0.3 * smoothstep(0.7, 1.0, t)) discard; // ragged edges, frayed toward the tip
-    if (a > 0.15 && vnoise(vec3(vLeaf.x * 5.0 + vTone * 11.0, t * 20.0, 3.0)) > 0.84) discard; // holes
+    if (a > 0.15 && vnoise2(vec2(vLeaf.x * 5.0 + vTone * 11.0, t * 20.0), 3.0) > 0.84) discard; // holes
     float dry = clamp(smoothstep(0.4, 1.0, a) * 0.55 + smoothstep(0.55, 1.0, t) * 0.8 + 0.3 * vnoise(vec3(vLeaf.x * 2.0, t * 6.0, vTone * 9.0)) - 0.15, 0.0, 1.0);
     base = mix(base, base * vec3(1.0, 0.85, 0.6), dry); // drying: browner, bleached
     base *= 1.0 + 0.2 * (1.0 - smoothstep(0.0, 0.1, a)); // the midrib
@@ -978,7 +1027,7 @@ void main() {
   } else {
     // an ear: the cob wrapped in its dry, papery husk, streaked along, round; the silk at its tip dark and brittle
     base = vec3(0.8, 0.71, 0.53) * (0.85 + 0.3 * vTone);
-    base *= 0.86 + 0.24 * vnoise(vec3(vLeaf.x * 7.0 + vTone * 5.0, t * 2.5, 17.0));
+    base *= 0.86 + 0.24 * vnoise2(vec2(vLeaf.x * 7.0 + vTone * 5.0, t * 2.5), 17.0);
     base *= 0.72 + 0.34 * sqrt(max(0.0, 1.0 - a * a));
     base = mix(base, vec3(0.34, 0.22, 0.13), smoothstep(0.8, 0.95, t));
     base *= mix(0.75, 1.0, smoothstep(0.0, 0.15, t)); // the shank it hangs from, in the shade
@@ -987,9 +1036,9 @@ void main() {
   // a stalk: round (lit across it), wrapped in dry leaf sheaths: streaked lengthways, the sheaths' torn edges
   // overlapping at odd heights (no regular rings: that reads as bamboo)
   base *= 0.78 + 0.3 * sqrt(max(0.0, 1.0 - a * a));
-  float streak = vnoise(vec3(vLeaf.x * 3.0 + vTone * 17.0, vLeaf.y * 1.2, 5.0));
+  float streak = vnoise2(vec2(vLeaf.x * 3.0 + vTone * 17.0, vLeaf.y * 1.2), 5.0);
   base *= mix(1.0, 0.86 + 0.24 * streak, near);
-  float sheath = vnoise(vec3(vTone * 23.0, vLeaf.y * 1.6, 9.0));
+  float sheath = vnoise2(vec2(vTone * 23.0, vLeaf.y * 1.6), 9.0);
   base = mix(base, base * vec3(1.08, 1.0, 0.88), smoothstep(0.55, 0.75, sheath) * near * 0.6); // a paler, papery sheath
   base = mix(base, vec3(0.78, 0.69, 0.5) * (0.85 + 0.3 * vTone) * (0.92 + 0.16 * streak), 0.5 * uDay); // by day the same dry straw as the leaves: no dark canes
 #endif

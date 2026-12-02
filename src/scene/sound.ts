@@ -684,16 +684,23 @@ function build(c: AudioContext, weather: () => Weather): Rig {
 
   // the figure in the corn: his saw runs all the time, heard only near him, from his side of the view; louder and rawer
   // as the walk comes close, fading and muffled as it goes on. As the walk first comes within earshot, it starts up.
-  // Two recordings (Pixabay): the start, and a seamless loop of it cutting
+  // Only by day and only on the walk alone, when he stands there (world.ts reports him a kilometre off otherwise); it goes
+  // through the day's sounds, so it falls silent with them at nightfall. Two recordings (Pixabay): the start, and a
+  // seamless loop of it cutting, fetched the first time he is near
   const sawClips: (AudioBuffer | null)[] = [null, null]
-  ;['chainsaw-start', 'chainsaw-loop'].forEach((name, i) => {
-    void fetch(`${import.meta.env.BASE_URL}assets/audio/${name}.m4a`)
-      .then((r) => r.arrayBuffer())
-      .then((b) => c.decodeAudioData(b))
-      .then((buf) => (sawClips[i] = buf))
-      .catch(() => {})
-  })
-  const sawGain = gain(0, master)
+  let sawAsked = false
+  const askSaw = (): void => {
+    if (sawAsked) return
+    sawAsked = true
+    ;['chainsaw-start', 'chainsaw-loop'].forEach((name, i) => {
+      void fetch(`${import.meta.env.BASE_URL}assets/audio/${name}.m4a`)
+        .then((r) => r.arrayBuffer())
+        .then((b) => c.decodeAudioData(b))
+        .then((buf) => (sawClips[i] = buf))
+        .catch(() => {})
+    })
+  }
+  const sawGain = gain(0, dayBus)
   sawGain.connect(gain(0.25, far))
   const sawPan = panner(0, sawGain)
   const sawTone = filter('lowpass', 1000, 0.7, sawPan) // muffled from afar, raw up close
@@ -734,6 +741,7 @@ function build(c: AudioContext, weather: () => Weather): Rig {
 
   let lastTurn: number | null = null
   let sawStarted = false
+  let sawQuiet = 0
   return {
     tick() {
       const w = weather()
@@ -752,12 +760,19 @@ function build(c: AudioContext, weather: () => Weather): Rig {
       // the saw: within about 32 m of him, louder and rawer the nearer, from his side of the view
       const k = Math.min(1, Math.max(0, (w.figureDist - 3) / 29))
       const near = 1 - k * k * (3 - 2 * k)
+      if (w.figureDist < 90) askSaw()
       if (near > 0.001 && !sawLoop && sawClips[1]) {
         sawLoop = c.createBufferSource()
         sawLoop.buffer = sawClips[1]
         sawLoop.loop = true
         sawLoop.connect(sawTone)
         sawLoop.start(now + 0.05)
+      }
+      if (near > 0.001) sawQuiet = now
+      else if (sawLoop && now - sawQuiet > 2) {
+        sawLoop.stop() // out of earshot for a while (faded out by now): nothing left running
+        sawLoop.disconnect()
+        sawLoop = null
       }
       sawGain.gain.setTargetAtTime(0.6 * near ** 1.6, now, 0.25)
       sawTone.frequency.setTargetAtTime(900 + 8000 * near * near, now, 0.25)

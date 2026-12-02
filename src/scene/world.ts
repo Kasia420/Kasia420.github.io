@@ -113,8 +113,8 @@ export interface World {
   setDay(day: boolean, instant?: boolean): void
   /** how far into the blood-orange hour round sunset or sunrise (0..1); eased over a few seconds */
   setDusk(dusk: number): void
-  /** the heat shimmer over the far field: on only while the page's words are hidden */
-  setShimmer(on: boolean): void
+  /** the walk alone (the page's words hidden): only then the heat shimmer over the far field, Leatherface and the cows */
+  setAlone(on: boolean): void
   /** the opening: how far the view is tilted up into the sky (1 at the start, where the greeting is written; 0 at the name) */
   setSkyLook(v: number): void
   /** how far (CSS px) what sits at the middle of the view moves up on screen as the view tilts down from `v` to level */
@@ -150,12 +150,20 @@ export function createWorld(
     return null
   }
   const small = matchMedia('(pointer: coarse)').matches || window.innerWidth < 760
-  let ratio = Math.min(window.devicePixelRatio || 1, small ? 1.25 : 1.5)
+  // a graphics chip built into the processor (most laptops without a graphics card) cannot draw the field at Retina
+  // sharpness without stuttering: there the field starts at one pixel to the CSS pixel, and the loop below sharpens it a
+  // little only if there is room to spare
+  const weak = !small && /intel|iris|uhd graphics|hd graphics|radeon\(tm\) graphics|swiftshader|llvmpipe/i.test(gpuName(renderer))
+  let ratio = Math.min(window.devicePixelRatio || 1, small ? 1.25 : weak ? 1 : 1.5)
+  const maxRatio = Math.min(window.devicePixelRatio || 1, small || weak ? 1.25 : 1.5)
   renderer.setPixelRatio(ratio)
   renderer.setClearColor(0x0a0907, 1)
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 170)
+  // a picture is sent to the graphics chip as soon as it arrives, not the first time what wears it comes into view
+  // (which would stall the walk there for a moment)
+  const loadTexture = (url: string): THREE.Texture => new THREE.TextureLoader().load(url, (t) => renderer.initTexture(t))
   const shared = {
     uLightPx: { value: new THREE.Vector2() },
     uR: { value: 400 },
@@ -281,11 +289,14 @@ export function createWorld(
       dustCol.image = col
       dustNrm.image = nrm
       dustCol.needsUpdate = dustNrm.needsUpdate = true
+      renderer.initTexture(dustCol)
+      renderer.initTexture(dustNrm)
       groundMat.uniforms.uDustOn.value = 1
     })
     .catch(() => {}) // without it the procedural sand stays
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), groundMat)
   ground.rotation.x = -Math.PI / 2
+  ground.renderOrder = 1 // after everything that stands on it: its costly earth is worked out only where it shows
   scene.add(ground)
 
   // ---- the places ----
@@ -368,7 +379,7 @@ export function createWorld(
   const askFigure = (f: Figure, name: string) => {
     if (f.asked) return
     f.asked = true
-    figureTex ??= { atlas: new THREE.TextureLoader().load(`${MODELS}leatherface.jpg`), hair: new THREE.TextureLoader().load(`${MODELS}leatherface-hair.png`) }
+    figureTex ??= { atlas: loadTexture(`${MODELS}leatherface.jpg`), hair: loadTexture(`${MODELS}leatherface-hair.png`) }
     f.body.material.uniforms.uMap.value = figureTex.atlas
     f.hair.material.uniforms.uMap.value = figureTex.hair
     void Promise.all([loadMesh(`${MODELS}${name}`), loadMesh(`${MODELS}${name}-hair`)]).then(([g, h]) => {
@@ -419,7 +430,7 @@ export function createWorld(
     const mat = structure(0.05, [0.55, 0.45, 1])
     mat.defines = { MODEL: '', MAP: '' }
     mat.side = THREE.DoubleSide
-    mat.uniforms.uMap = { value: new THREE.TextureLoader().load(`${MODELS}${name}.png`) }
+    mat.uniforms.uMap = { value: loadTexture(`${MODELS}${name}.png`) }
     mat.uniforms.uCut = { value: 0.45 }
     const card = new THREE.Mesh(new THREE.BufferGeometry(), mat)
     tree.add(card)
@@ -435,7 +446,7 @@ export function createWorld(
   const truckMat = structure(0.3, [0.55, 0.45, 1])
   truckMat.defines = { MODEL: '', MAP: '' }
   truckMat.side = THREE.DoubleSide
-  truckMat.uniforms.uMap = { value: new THREE.TextureLoader().load(`${MODELS}truck.jpg`) }
+  truckMat.uniforms.uMap = { value: loadTexture(`${MODELS}truck.jpg`) }
   truckMat.uniforms.uCut = { value: 0.45 }
   const truck = thing(new THREE.BufferGeometry(), truckMat)
   truck.rotation.set(-0.015, 2.27, 0.03) // its nose turned off to the right, as if swinging round toward the barn
@@ -646,7 +657,7 @@ export function createWorld(
   const barn = thing(barnGeometry(), structure(0.32, [-0.6, 0.45, 0.65], FARM))
   barn.rotation.y = -Math.PI / 2 + 0.55 // its gable end turned to the path
   const silo = thing(siloGeometry(), structure(0.25, [-0.6, 0.45, 0.65]))
-  // at night, two cows hidden in the reeds toward the barn, staring, their eyes throwing the light back
+  // at night, on the walk alone, two cows hidden in the reeds toward the barn, staring, their eyes throwing the light back
   const cowMat = structure(0.12, [0.55, 0.45, 1])
   cowMat.defines = { MODEL: '', VCOLOR: '' }
   const cowParts = [cowGeometry([0.7, 0.64, 0.55]), cowGeometry([0.36, 0.25, 0.17])]
@@ -691,15 +702,17 @@ export function createWorld(
   const stalkMat = cornMat(GL.CORN_STALK_VERT)
   const leafMat = cornMat(GL.CORN_LEAF_VERT)
   leafMat.defines = { LEAF: '' }
-  const cornStalks = new THREE.Mesh(new THREE.InstancedBufferGeometry(), stalkMat)
-  const cornLeaves = new THREE.Mesh(new THREE.InstancedBufferGeometry(), leafMat)
-  for (const m of [cornStalks, cornLeaves]) {
-    m.frustumCulled = false
-    m.visible = false
-    scene.add(m)
-  }
+  // in pieces (build.ts): each drawn only while it is in view, the leaves of the far ones thinned out in the haze
+  const corn = new THREE.Group()
+  corn.visible = false
+  scene.add(corn)
+  type CornMesh = { mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; box: THREE.Box3; count: number; leaves: boolean }
+  let cornPieces: CornMesh[] = []
   let cornNear = -1e4
   let cornFar = -1e4
+  let cornKey = '' // where the field was last made for
+  let lastFenceKey = ''
+  let cornJob = 0
   let wallZ = -1e4
   let tableZ = -1e4
   const TABLE_X = -3.2
@@ -745,14 +758,13 @@ export function createWorld(
   let nearMarsh = 0
   let nearFigure = 0
   let duskWant = 0
-  let shimmerOn = false
+  let aloneOn = false // the walk alone: the CV's words switched off
   const raycaster = new THREE.Raycaster()
   let figureSide = 0
   let figureDist = 1e3
   const figRel = new THREE.Vector3()
   // the path through the corn winds: the same curve as bendX in the shaders, straight where the corn begins and ends
-  const bendX = (z: number): number => {
-    const b = shared.uBend.value
+  const bendX = (z: number, b = shared.uBend.value): number => {
     const into = (1 - smoothstep(z, b.x - 10, b.x)) * smoothstep(z, b.y, b.y + 10)
     return b.z * Math.sin((b.x - z) * b.w) * into
   }
@@ -911,7 +923,7 @@ export function createWorld(
     if (!sunSet || opts.reducedMotion) sun.copy(sunWant)
     else sun.lerp(sunWant, 1 - Math.exp(-dt / 0.9)).normalize()
     sunSet = true
-    shared.uNoText.value += ((shimmerOn ? 1 : 0) - shared.uNoText.value) * (1 - Math.exp(-dt / 0.6))
+    shared.uNoText.value += ((aloneOn ? 1 : 0) - shared.uNoText.value) * (1 - Math.exp(-dt / 0.6))
     // with the CV's words on screen the glare is held back a little, so they stay easy to read
     const glare = lerp(0.8, 1, shared.uNoText.value)
     shared.uBlind.value = dayNow * glare * 0.6 * Math.max(0.15, blindStart, blindCorn, 0.75 * farmFar, blindNear, 0.8 * blindMarsh) // blinding, but never a blank white screen
@@ -929,8 +941,8 @@ export function createWorld(
     const inView = forward.dot(sun) > 0.2 && sunU > -0.5 && sunU < 1.5 && sunV > -0.5 && sunV < 1.5
     const blinding = Math.max(blindStart, blindCorn, farmFar, blindNear) // already white there: fewer shafts on top
     shafts = inView ? dayNow * glare * (0.7 + 0.6 * Math.max(amidCorn, nearMarsh)) * (1 - 0.45 * blinding) : 0
-    shimmerMat.uniforms.uAmount.value = shimmerOn ? dayNow * (1 - 0.45 * amidCorn) : 0
-    shimmerMat.uniforms.uMirage.value = shimmerOn ? dayNow : 0 // the sheet of 'water' too: at the far end of the path in the corn it lies on the hot sand
+    shimmerMat.uniforms.uAmount.value = aloneOn ? dayNow * (1 - 0.45 * amidCorn) : 0
+    shimmerMat.uniforms.uMirage.value = aloneOn ? dayNow : 0 // the sheet of 'water' too: at the far end of the path in the corn it lies on the hot sand
     shimmerMat.uniforms.uTime.value = t
     shimmerMat.uniforms.uHorizonV.value = shared.uHorizon.value / Math.max(1, H * ratio)
     moteMat.uniforms.uAmount.value = dayNow * (0.6 + 0.4 * Math.max(amidCorn, nearMarsh)) // dusty all along the walk, most in the corn
@@ -964,16 +976,21 @@ export function createWorld(
     const figZ = cornNear - 15
     runner.position.set(FIGURE_X + bendX(figZ), 0, figZ)
     figRel.copy(runner.position).setY(1.6).applyMatrix4(camera.matrixWorldInverse) // where he is, seen from the walk
-    figureDist = figRel.length()
     figureSide = THREE.MathUtils.clamp(figRel.x / Math.max(2, Math.hypot(figRel.x, figRel.z)), -1, 1)
     runner.rotation.y = Math.atan2(-0.5, 0.87) // turned toward the path
     runnerMat.uniforms.uTime.value = t
+    // he is there only on the walk alone (the CV's words switched off): with the words on nobody stands in the corn or on
+    // the porch, nothing of him is fetched and no saw is heard. He comes and goes with the words, eased
+    const alone = shared.uNoText.value
     const byDay = dayNow > 0.5
-    askFigure(byDay ? dayFigure : porchFigure, byDay ? 'leatherface-day' : 'leatherface-night')
-    nearFigure = byDay ? Math.exp(-(((z - figZ) / 7) ** 2)) : 0 // the saw is heard only by day: at night he has none
-    show(runner, dayFigure.ready && byDay ? reveal(after, z - figZ, 60, 40) : 0, figZ - z)
+    if (aloneOn) askFigure(byDay ? dayFigure : porchFigure, byDay ? 'leatherface-day' : 'leatherface-night')
+    const inCornNow = dayFigure.ready && byDay && alone > 0.002
+    // the saw is heard only while he stands in the corn: by day (at night he has none, and is not there)
+    nearFigure = inCornNow ? alone * Math.exp(-(((z - figZ) / 7) ** 2)) : 0
+    figureDist = inCornNow ? figRel.length() : 1e3
+    show(runner, inCornNow ? alone * reveal(after, z - figZ, 60, 40) : 0, figZ - z)
     dayFigure.hair.material.uniforms.uReveal.value = runnerMat.uniforms.uReveal.value
-    show(porchFigure.body, porchFigure.ready && !byDay ? rh : 0, porchFigure.body.position.z - z)
+    show(porchFigure.body, porchFigure.ready && !byDay ? alone * rh : 0, porchFigure.body.position.z - z)
     porchFigure.hair.material.uniforms.uReveal.value = porchFigure.body.material.uniforms.uReveal.value
     // the wall, the table and its drifting pages
     const rw = reveal(after, z - wallZ)
@@ -990,7 +1007,7 @@ export function createWorld(
     // the barn and silo, the laundry blowing on its line
     const rb = reveal(after, z - barn.position.z, 70, 50) // only once the church is behind
     show(barn, rb, barn.position.z - z)
-    const cowsOut = dayNow < 0.5 ? rb : 0 // the cows only at night
+    const cowsOut = dayNow < 0.5 ? rb * alone : 0 // the cows only at night, and like him only on the walk alone
     for (const cow of cows) show(cow, cowsOut, cow.position.z - z)
     eyeMat.uniforms.uAmount.value = cowsOut * (1 - dayNow)
     eyes.visible = cowsOut > 0.002
@@ -1007,7 +1024,14 @@ export function createWorld(
       m.uniforms.uReveal.value = rc
       m.uniforms.uTime.value = t
     }
-    cornStalks.visible = cornLeaves.visible = rc > 0.002 && cornFar - z < 30
+    corn.visible = rc > 0.002 && cornFar - z < 30
+    if (corn.visible)
+      for (const p of cornPieces) {
+        if (!p.leaves) continue
+        // full up close; further off, in the haze, fewer leaves (never under a third): nobody can count them there
+        const d = p.box.distanceToPoint(camera.position)
+        p.mesh.geometry.instanceCount = Math.max(1, Math.ceil(p.count * THREE.MathUtils.clamp(1 - (d - 28) / 80, 0.35, 1)))
+      }
     // inside the corn half the grass is hidden under it anyway: skip drawing it, thinning gradually
     const inCorn = smoothstep(z, cornFar - 6, cornFar + 2) * (1 - smoothstep(z, cornNear - 2, cornNear + 6))
     const atFront = 1 - smoothstep(-z, 12, 28) // still at the opening
@@ -1070,15 +1094,16 @@ export function createWorld(
   window.addEventListener('resize', resize)
   resize()
 
-  // ---- loop; the resolution follows the machine (down when frames are slow, back up when there is room) ----
-  const maxRatio = ratio
+  // ---- loop; the resolution follows the machine (down when frames are slow, back up when there is room). A resolution
+  // once found too slow is not tried again on this visit, so that it does not go up and down (each change is a jolt) ----
   let raf = 0
   let last = performance.now()
   let avg = 16
-  let checked = performance.now()
+  let checked = performance.now() + 3000 // the first moments, while things load and settle, say nothing about the machine
   let slow = 0
   let quick = 0
   let lastDrop = -1e9
+  let ceiling = Number.POSITIVE_INFINITY
   const setRatio = (r: number) => {
     ratio = r
     renderer.setPixelRatio(r)
@@ -1094,12 +1119,14 @@ export function createWorld(
       // a 60 Hz screen never goes below 16.7 ms a frame, so "keeping up" means staying near that
       slow = avg > 24 ? slow + 1 : 0
       quick = avg < 17.5 ? quick + 1 : 0
+      const up = Math.min(maxRatio, ratio + 0.25)
       if (slow >= 2 && ratio > 0.75) {
+        ceiling = Math.min(ceiling, ratio)
         setRatio(Math.max(0.75, ratio - 0.25))
         slow = 0
         lastDrop = now
-      } else if (quick >= 5 && ratio < maxRatio && now - lastDrop > 20000) {
-        setRatio(Math.min(maxRatio, ratio + 0.25))
+      } else if (quick >= 5 && up > ratio && up < ceiling && now - lastDrop > 20000) {
+        setRatio(up)
         quick = 0
       }
     }
@@ -1113,10 +1140,48 @@ export function createWorld(
       raf = 0
     } else if (!raf) {
       last = performance.now()
-      checked = last
+      checked = last + 2000 // coming back to the page: a moment to settle first
       raf = requestAnimationFrame(loop)
     }
   })
+
+  // every kind of surface is prepared once, out of sight, when the walk is first laid out: otherwise each place would
+  // stall the walk for a moment the first time it came into view, while the graphics chip compiled what draws it
+  let warmed = false
+  const warm = () => {
+    if (warmed) return
+    warmed = true
+    const stand = [stalkMat, leafMat].map((m) => new THREE.Mesh(new THREE.BufferGeometry(), m)) // the corn's pieces come later
+    scene.add(...stand)
+    const hidden: THREE.Object3D[] = []
+    scene.traverse((o) => {
+      if (o.visible) return
+      hidden.push(o)
+      o.visible = true
+    })
+    try {
+      renderer.compile(scene, camera)
+      renderer.setRenderTarget(sceneRT) // the same again for the heat shimmer, which draws the field off screen first
+      renderer.compile(scene, camera)
+      renderer.setRenderTarget(null)
+      for (const [m, target] of [
+        [shimmerMat, null],
+        [scatterMat, raysRT],
+        [shaftsMat, null],
+      ] as const) {
+        quad.material = m
+        renderer.setRenderTarget(target)
+        renderer.compile(post, postCam)
+      }
+      for (const p of plaques) renderer.initTexture(p.material.uniforms.uMap.value)
+    } catch {
+      // nothing lost: whatever was not prepared here is prepared when it is first drawn
+    } finally {
+      renderer.setRenderTarget(null)
+      for (const o of hidden) o.visible = false
+      scene.remove(...stand)
+    }
+  }
 
   return {
     layout(next) {
@@ -1133,32 +1198,36 @@ export function createWorld(
       fenceNear = -(next.fence.from * K) - 2
       fenceFar = -(next.fence.to * K) - 16
       const jobs = next.fence.posts.map((p) => -(p.at * K) - 5.5)
-      fence.geometry.dispose()
-      fence.geometry = fenceGeometry(fenceNear, fenceFar, jobs)
-      fence.position.set(FENCE_X, 0, 0)
-      grassMat.uniforms.uReed.value.set(fenceNear, fenceFar, FENCE_X + 0.15, next.fence.posts.length ? 1 : 0)
-      for (const p of plaques) {
-        scene.remove(p)
-        p.material.uniforms.uMap.value?.dispose()
-        p.material.dispose()
+      // the fence and its plaques are made again only if they have moved (a relayout is often only a resize)
+      const fenceKey = [fenceNear, fenceFar, ...jobs].map((v) => v.toFixed(2)).join() + next.fence.posts.map((p) => p.label).join('|')
+      if (fenceKey !== lastFenceKey) {
+        lastFenceKey = fenceKey
+        fence.geometry.dispose()
+        fence.geometry = fenceGeometry(fenceNear, fenceFar, jobs)
+        fence.position.set(FENCE_X, 0, 0)
+        grassMat.uniforms.uReed.value.set(fenceNear, fenceFar, FENCE_X + 0.15, next.fence.posts.length ? 1 : 0)
+        for (const p of plaques) {
+          scene.remove(p)
+          p.material.uniforms.uMap.value?.dispose()
+          p.material.dispose()
+        }
+        plaques = next.fence.posts.map((p, i) => {
+          const m = new THREE.Mesh(
+            plaqueGeo,
+            new THREE.ShaderMaterial({
+              vertexShader: GL.SURFACE_VERT,
+              fragmentShader: GL.PLAQUE_FRAG,
+              uniforms: { ...shared, uMap: { value: plaqueTexture(p.label, 7 + i) }, uReveal: { value: 0 }, uFog: { value: 0.012 } },
+            }),
+          )
+          m.position.set(FENCE_X - 0.082, 1.45, jobs[i] + 0.076) // on the post's turned face
+          m.rotation.y = -Math.PI / 2 + 0.75 // nailed on askew, turned toward whoever walks up the path
+          m.visible = false
+          scene.add(m)
+          return m
+        })
       }
-      plaques = next.fence.posts.map((p, i) => {
-        const m = new THREE.Mesh(
-          plaqueGeo,
-          new THREE.ShaderMaterial({
-            vertexShader: GL.SURFACE_VERT,
-            fragmentShader: GL.PLAQUE_FRAG,
-            uniforms: { ...shared, uMap: { value: plaqueTexture(p.label, 7 + i) }, uReveal: { value: 0 }, uFog: { value: 0.012 } },
-          }),
-        )
-        m.position.set(FENCE_X - 0.082, 1.45, jobs[i] + 0.076) // on the post's turned face
-        m.rotation.y = -Math.PI / 2 + 0.75 // nailed on askew, turned toward whoever walks up the path
-        m.visible = false
-        scene.add(m)
-        targets.set(`post:${i}`, new THREE.Vector3(FENCE_X, 1.3, jobs[i]))
-        return m
-      })
-
+      jobs.forEach((jz, i) => targets.set(`post:${i}`, new THREE.Vector3(FENCE_X, 1.3, jz)))
       skull.position.set(FENCE_X - 0.088, 1.93, (jobs[1] ?? jobs[0] ?? fenceNear - 6) + 0.082) // on top of the second plaque's post (1.8 high)
 
       // the farm: the house 9 units ahead when the last education card is read
@@ -1223,29 +1292,55 @@ export function createWorld(
       targets.set('gate', new THREE.Vector3(1.8, 1.8, shoreZ - 8))
       // the corn: rows either side of a trodden path, for the length of languages and skills
       // between the church and the fence: not before the camera has swung back from round the church
-      cornNear = chapelZ - 21 // the corn begins just past the church, once the walk is back on the path
-      cornFar = Math.max(-(next.corn.to * K) - 4, fenceNear + 4)
+      const near = chapelZ - 21 // the corn begins just past the church, once the walk is back on the path
+      const far = Math.max(-(next.corn.to * K) - 4, fenceNear + 4)
       if (next.corn.to > next.corn.from) {
         // on the right the field comes forward to just behind the church (the camera swings round it on the left), at most 15 units
-        const besideZ = cornNear + THREE.MathUtils.clamp(chapelZ - 9 - cornNear, 0, 15)
-        shared.uBend.value.set(cornNear, cornFar, 2.2, 0.055) // the corridor swings 2.2 m to either side, about every 57 m
-        const corn = cornGeometry(cornNear, cornFar, small ? 0.5 : 1, small ? 40 : 70, besideZ, { x: FIGURE_X, z: cornNear - 15 }, bendX)
-        cornStalks.geometry.dispose()
-        cornLeaves.geometry.dispose()
-        cornStalks.geometry = corn.stalks
-        cornLeaves.geometry = corn.leaves
-        grassMat.uniforms.uPath.value.set(cornNear + 2, cornFar - 2, 1.0)
-        ground.material.uniforms.uCorn.value.set(cornNear, cornFar, 0.6 / Math.sqrt(small ? 0.5 : 1))
+        const besideZ = near + THREE.MathUtils.clamp(chapelZ - 9 - near, 0, 15)
+        // made again only if it has moved, and made in the background: until it is ready the old field stays where it was,
+        // and the path through it, the figure and the walk's winding all move over to the new one together
+        const key = [near, far, besideZ].map((v) => v.toFixed(2)).join()
+        if (key !== cornKey) {
+          cornKey = key
+          const job = ++cornJob
+          const b = new THREE.Vector4(near, far, 2.2, 0.055) // the corridor swings 2.2 m to either side, about every 57 m
+          void cornGeometry(near, far, small ? 0.5 : 1, small ? 40 : 70, besideZ, { x: FIGURE_X, z: near - 15 }, (z) => bendX(z, b)).then((field) => {
+            const made = [...field.stalks, ...field.leaves]
+            if (job !== cornJob) {
+              for (const p of made) p.geo.dispose()
+              return
+            }
+            for (const p of cornPieces) {
+              corn.remove(p.mesh)
+              p.mesh.geometry.dispose()
+            }
+            cornPieces = [
+              ...field.stalks.map((p) => ({ mesh: new THREE.Mesh(p.geo, stalkMat), box: p.box, count: p.count, leaves: false })),
+              ...field.leaves.map((p) => ({ mesh: new THREE.Mesh(p.geo, leafMat), box: p.box, count: p.count, leaves: true })),
+            ]
+            for (const p of cornPieces) corn.add(p.mesh)
+            cornNear = near
+            cornFar = far
+            shared.uBend.value.copy(b)
+            grassMat.uniforms.uPath.value.set(near + 2, far - 2, 1.0)
+            ground.material.uniforms.uCorn.value.set(near, far, 0.6 / Math.sqrt(small ? 0.5 : 1))
+            if (opts.reducedMotion) render(performance.now())
+          })
+        }
+      } else {
+        cornNear = near
+        cornFar = far
       }
       grassMat.uniforms.uYard.value.set(houseZ + 12, houseZ - 9, -3.4, next.shots.some((x) => x.target === 'house') ? 1 : 0)
 
+      warm()
       if (opts.reducedMotion) render(performance.now())
     },
     setScroll(y) {
       scroll = y
     },
-    setShimmer(on) {
-      shimmerOn = on
+    setAlone(on) {
+      aloneOn = on
     },
     setSkyLook(v) {
       skyLook = THREE.MathUtils.clamp(v, 0, 1)
@@ -1281,6 +1376,15 @@ export function createWorld(
     },
 
   }
+}
+
+/** The name of the graphics chip, as far as the browser tells it ('' if it does not). */
+function gpuName(renderer: THREE.WebGLRenderer): string {
+  const gl = renderer.getContext()
+  const plain = String(gl.getParameter(gl.RENDERER) ?? '')
+  if (plain && !/^webkit webgl$/i.test(plain)) return plain // Chrome and Firefox name it here
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) ?? '') : ''
 }
 
 /** Smooth normals for a loaded figure: averaged over every corner that shares a place (so the seams of its pictures do
