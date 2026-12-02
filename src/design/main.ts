@@ -474,7 +474,15 @@ const stops: Stop[] = [
     more: () => [el('ul', { class: 'entry__bullets' }, [t('toB1'), t('toB2'), t('toB3')].map((b) => el('li', { text: b })))],
   },
   { id: sets.id, kicker: sets.dates ?? '', title: sets.title, meta: sets.org, summary: sets.summary ?? '' },
-  { id: ma.id, kicker: t('inProgress'), title: t('maThesis'), summary: ma.linkedin_note ?? '', more: () => bullets(ma.bullets) },
+  {
+    id: ma.id,
+    kicker: t('inProgress'),
+    title: t('maThesis'),
+    summary: ma.linkedin_note ?? '',
+    // a small aside, not a button: the class homework that tries the thesis idea on a digit-reading network
+    actions: () => [el('p', { class: 'entry__note' }, [`${t('lihNote')} `, extLink('Lost in Handwriting', link('lost_in_handwriting_site'))])],
+    more: () => bullets(ma.bullets),
+  },
   {
     id: gen.id,
     kicker: `${t('certificate')} · ${gen.date}`,
