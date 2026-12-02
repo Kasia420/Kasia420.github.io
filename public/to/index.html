@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TO – Task Organizer · Katarzyna Frąckowiak</title>
+<meta name="description" content="TO – Task Organizer: your tasks, university, work and messages in one calm place. Free for Mac and Windows. Everything stays on your computer.">
+<link rel="canonical" href="https://kasia420.github.io/to/">
+<meta property="og:title" content="TO – Task Organizer">
+<meta property="og:description" content="Your tasks, university, work and messages in one calm place. Free for Mac and Windows.">
+<meta property="og:image" content="https://kasia420.github.io/to/TO-dzien.jpg">
+<link rel="icon" href="TO-logo.png" type="image/png">
+<style>
+:root{--bg:#1A0F0C;--panel:rgba(46,29,24,.72);--line:rgba(214,231,240,.16);--ink:#E9E1D8;--muted:#BCD3DF;--blue:#9FC3D6;--sand:#E8D3BC;--accent:#456E86}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:17px/1.6 "Iowan Old Style","Palatino Linotype",Georgia,serif;background:radial-gradient(ellipse at 20% 0%,rgba(69,110,134,.35),transparent 55%),radial-gradient(ellipse at 90% 30%,rgba(232,211,188,.12),transparent 50%),var(--bg);min-height:100vh}
+a{color:var(--blue)}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 16px 64px}
+.top{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.back{color:var(--muted);text-decoration:none;font-size:15px}
+.back:hover{color:var(--ink)}
+.lang{display:flex;gap:6px}
+.lang button{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:14px}
+.lang button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;margin:40px auto 10px;max-width:720px}
+.hero img{width:96px;height:96px;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
+h1{font-size:44px;line-height:1.1;margin:0 0 6px;font-weight:600}
+.tag{margin:0;color:var(--muted);font-size:19px;text-align:center}
+.dl{display:grid;grid-template-columns:repeat(2,minmax(0,270px));justify-content:center;gap:14px;margin:26px 0 8px}
+.btn{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;text-decoration:none;color:var(--bg);background:var(--sand);padding:14px 22px;border-radius:18px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.btn small{font-weight:400;font-size:13px;opacity:.75}
+.btn.alt{background:var(--blue)}
+.note{color:var(--muted);font-size:14px;margin:6px 0 0;text-align:center}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:34px 0}
+.shots img{width:100%;border-radius:16px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 20px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.card{display:flex;flex-direction:column}.card h3{margin:0 0 8px;font-size:19px;text-align:center}
+.card p,.card li{margin:0;font-size:15.5px;text-align:justify}
+h2{font-size:26px;margin:46px 0 16px;font-weight:600;text-align:center}
+ol,ul{margin:6px auto 0;padding-left:20px;max-width:420px;text-align:left}
+li{margin:4px 0}
+footer{margin:52px auto 0;color:var(--muted);font-size:14px;text-align:center;max-width:720px}
+[hidden]{display:none!important}
+@media (max-width:760px){.grid,.shots,.dl{grid-template-columns:1fr!important}h1{font-size:34px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="/" data-en>‹ Katarzyna Frąckowiak</a><a class="back" href="/pl/" data-pl hidden>‹ Katarzyna Frąckowiak</a>
+    <div class="lang" role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">English</button><button type="button" data-l="pl" aria-pressed="false">Polski</button></div>
+  </div>
+
+  <div class="hero">
+    <img src="TO-logo.png" alt="TO logo">
+    <div>
+      <h1>TO – Task Organizer</h1>
+      <p class="tag" data-en>Your tasks, university, work and messages in one calm place. Everything stays on your computer.</p>
+      <p class="tag" data-pl hidden>Twoje zadania, uczelnia, praca i wiadomości w jednym spokojnym miejscu. Wszystko zostaje na Twoim komputerze.</p>
+    </div>
+  </div>
+
+  <div class="dl">
+    <a class="btn" href="https://github.com/Kasia420/to-task-organizer/releases/latest/download/TO-1.0.0-universal.dmg"><span data-en>Download for Mac</span><span data-pl hidden>Pobierz na Maca</span><small>macOS 11+ · every Mac · .dmg</small></a>
+    <a class="btn alt" href="https://github.com/Kasia420/to-task-organizer/releases/latest/download/TO-Setup-1.0.0.exe"><span data-en>Download for Windows</span><span data-pl hidden>Pobierz na Windowsa</span><small>Windows 10+ · 64-bit · .exe</small></a>
+  </div>
+  <p class="note" data-en>Free. Version 1.0. No account needed, no ads, no tracking.</p>
+  <p class="note" data-pl hidden>Za darmo. Wersja 1.0. Bez konta, bez reklam, bez śledzenia.</p>
+
+  <div class="shots">
+    <img src="TO-dzien.jpg" alt="TO by day: the Neapolitan palette with a butterfly-wing background" loading="lazy">
+    <img src="TO-noc.jpg" alt="TO at night: horse-coat textures and blue tiles" loading="lazy">
+  </div>
+
+  <h2 data-en>What it does</h2><h2 data-pl hidden>Co potrafi</h2>
+  <div class="grid">
+    <div class="card"><h3 data-en>Today, in order</h3><h3 data-pl hidden>Dziś, po kolei</h3>
+      <p data-en>Type tasks the way you think (“essay fri 18:00 #uni !”). TO puts the most urgent first, tells you why, and lays your day out hour by hour.</p>
+      <p data-pl hidden>Wpisuj zadania tak, jak myślisz („esej pt 18:00 #uczelnia !”). TO stawia najpilniejsze na górze, mówi dlaczego i rozkłada dzień godzina po godzinie.</p></div>
+    <div class="card"><h3 data-en>University and projects</h3><h3 data-pl hidden>Uczelnia i projekty</h3>
+      <p data-en>Moodle deadlines and messages, a page for each project with its files, an automatic brief, and a presentation mode for your slides.</p>
+      <p data-pl hidden>Terminy i wiadomości z Moodle, strona dla każdego projektu z jego plikami, automatyczny brief i tryb prezentacji slajdów.</p></div>
+    <div class="card"><h3 data-en>An Assistant that reads the room</h3><h3 data-pl hidden>Asystent, który czyta sytuację</h3>
+      <p data-en>Free with a local model or a free Gemini key – or with your own Claude or ChatGPT key. It plans with you, changes TO for you (with Undo) and finds free, legal articles for your work.</p>
+      <p data-pl hidden>Za darmo z modelem lokalnym albo darmowym kluczem Gemini – albo z własnym kluczem Claude lub ChatGPT. Planuje z Tobą, zmienia TO za Ciebie (z Cofnij) i szuka darmowych, legalnych artykułów do Twojej pracy.</p></div>
+    <div class="card"><h3 data-en>Looks the way you like</h3><h3 data-pl hidden>Wygląda tak, jak lubisz</h3>
+      <p data-en>Liquid glass, day and night, two palettes, three typefaces, English, Polish and Ukrainian. A short first-run setup and a tour you can skip.</p>
+      <p data-pl hidden>Liquid glass, dzień i noc, dwie palety, trzy kroje pisma, angielski, polski i ukraiński. Krótkie ustawienie na start i przewodnik, który można pominąć.</p></div>
+    <div class="card"><h3 data-en>Private by design</h3><h3 data-pl hidden>Prywatność wbudowana</h3>
+      <p data-en>TO only reads your apps. There is no TO server and no analytics; keys are encrypted on your computer; every app can be disconnected and wiped in one click.</p>
+      <p data-pl hidden>TO tylko czyta Twoje aplikacje. Nie ma serwera TO ani analityki; klucze są zaszyfrowane na Twoim komputerze; każdą aplikację odłączysz i wyczyścisz jednym kliknięciem.</p></div>
+    <div class="card"><h3 data-en>Quick everywhere</h3><h3 data-pl hidden>Szybko wszędzie</h3>
+      <p data-en>Add your own PDFs, documents and pictures to projects and work. ⌘K finds anything; smart lists, a one-file backup, tiles you can drag. Works fully without any account.</p>
+      <p data-pl hidden>Dodawaj własne PDF-y, dokumenty i zdjęcia do projektów i pracy. ⌘K znajdzie wszystko; mądre listy, kopia w jednym pliku, kafelki do przeciągania. Działa w pełni bez żadnego konta.</p></div>
+  </div>
+
+  <h2 data-en>First time you open it</h2><h2 data-pl hidden>Przy pierwszym otwarciu</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card"><h3>Mac</h3>
+      <ol data-en><li>Open the .dmg and drag TO into Applications.</li><li>TO is free and not signed with a paid Apple certificate, so the first time, right-click TO → <b>Open</b> → <b>Open</b>.</li><li>If macOS still says no: System Settings → Privacy &amp; Security → <b>Open Anyway</b>.</li></ol>
+      <ol data-pl hidden><li>Otwórz plik .dmg i przeciągnij TO do Aplikacji.</li><li>TO jest darmowe i nie ma płatnego podpisu Apple, więc za pierwszym razem kliknij TO prawym przyciskiem → <b>Otwórz</b> → <b>Otwórz</b>.</li><li>Jeśli macOS dalej nie pozwala: Ustawienia systemowe → Prywatność i ochrona → <b>Otwórz mimo to</b>.</li></ol></div>
+    <div class="card"><h3>Windows</h3>
+      <ol data-en><li>Run the installer.</li><li>If Windows shows “Windows protected your PC”, click <b>More info</b> → <b>Run anyway</b> (the app is free and not signed with a paid certificate).</li></ol>
+      <ol data-pl hidden><li>Uruchom instalator.</li><li>Jeśli Windows pokaże „System Windows ochronił ten komputer”, kliknij <b>Więcej informacji</b> → <b>Uruchom mimo to</b> (aplikacja jest darmowa i nie ma płatnego podpisu).</li></ol></div>
+  </div>
+
+  <footer>
+    <p data-en>Designed and directed by Katarzyna Frąckowiak; built with AI tools (Claude Code). Pictures from Wikimedia Commons and Poly Haven (CC BY, CC BY-SA, CC0); PDF slides with pdf.js (Apache 2.0). TO works best with Moodle; AI models are used only with your own choice and key.</p>
+    <p data-pl hidden>Zaprojektowane i prowadzone przez Katarzynę Frąckowiak; zbudowane z pomocą narzędzi AI (Claude Code). Zdjęcia z Wikimedia Commons i Poly Haven (CC BY, CC BY-SA, CC0); slajdy PDF dzięki pdf.js (Apache 2.0). TO najlepiej działa z Moodle; modele AI działają tylko z Twoim wyborem i kluczem.</p>
+  </footer>
+</div>
+<script>
+(function(){
+  const ustaw = l => { document.documentElement.lang = l; document.querySelectorAll('[data-en]').forEach(e => e.hidden = l !== 'en'); document.querySelectorAll('[data-pl]').forEach(e => e.hidden = l !== 'pl');
+    document.querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l)); try { localStorage.setItem('to_strona_jezyk', l); } catch (e) {} };
+  let l = 'en'; try { l = localStorage.getItem('to_strona_jezyk') || (/^pl/i.test(navigator.language) ? 'pl' : 'en'); } catch (e) {}
+  if (/[?&]lang=pl/.test(location.search)) l = 'pl';
+  ustaw(l);
+  document.querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', () => ustaw(b.dataset.l)));
+})();
+</script>
+</body>
+</html>
