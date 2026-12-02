@@ -295,8 +295,8 @@ const drive = (make: () => Soundscape): ((level: number) => void) => {
 }
 const soundSeg = levelSwitch('kasia-cv:sound', 'sound', 'sound-label', drive(() => createSoundscape(weatherNow)))
 
-// ---- the walk alone: every word of the page hidden (each keeps its place, so the walk stays the same). Tucked away at
-// the bottom of Settings for whoever goes looking; only for this visit ----
+// ---- the walk alone: every word of the page hidden (each keeps its place, so the walk stays the same). First in
+// Settings; only for this visit ----
 const TEXT_KEY = 'kasia-cv:text'
 if (read('session', TEXT_KEY) === 'off') html.dataset.text = 'off'
 const textSeg = el(
@@ -376,6 +376,8 @@ const glassRange = el('input', { class: 'glass-range', id: 'glass-range', type: 
 const ticks = el('div', { class: 'glass-ticks', 'aria-hidden': 'true' }, Array.from({ length: 10 }, () => el('span')))
 const glassPanel = el('div', { class: 'glass-panel', id: 'glass-panel', role: 'group', 'aria-label': t('settings') }, [
   el('p', { class: 'glass-panel__title', text: t('settings') }),
+  el('div', { class: 'glass-panel__row glass-panel__row--time' }, [el('span', { id: 'text-label', text: t('cvText') }), textSeg]),
+  el('p', { class: 'glass-panel__hint', text: t('cvTextHint') }),
   el('div', { class: 'glass-panel__row glass-panel__row--time' }, [el('span', { id: 'time-label', text: t('timeOfDay') }), timeSeg]),
   timeHint,
   el('div', { class: 'glass-panel__row glass-panel__row--level' }, [el('span', { id: 'sound-label', text: t('sound') }), soundSeg]),
@@ -384,8 +386,6 @@ const glassPanel = el('div', { class: 'glass-panel', id: 'glass-panel', role: 'g
   glassRange,
   ticks,
   el('div', { class: 'glass-panel__ends', 'aria-hidden': 'true' }, [el('span', { text: '10%' }), el('span', { text: '100%' })]),
-  el('div', { class: 'glass-panel__row glass-panel__row--time glass-panel__row--last' }, [el('span', { id: 'text-label', text: t('cvText') }), textSeg]),
-  el('p', { class: 'glass-panel__hint', text: t('cvTextHint') }),
   materials,
 ])
 glassPanel.hidden = true

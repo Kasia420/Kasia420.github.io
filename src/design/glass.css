@@ -381,13 +381,10 @@ html[data-text='off'] :is(.hero__inner, .hero__enter, .walk, .section, footer) {
 html[data-text='off'] :is(.corner, .glass-panel, .motion-toggle) {
   visibility: visible;
 }
-.glass-panel__row--last {
-  margin-top: 16px;
-}
 
 /* Settings → Materials: folded away; the sources, their authors and licences, in small type */
 .glass-panel__materials {
-  margin-top: 6px;
+  margin-top: 16px; /* clear of the slider's 10 % … 100 % above it */
   color: var(--text-3);
   font: 400 11px/1.45 var(--font-mono);
   letter-spacing: 0.02em;
