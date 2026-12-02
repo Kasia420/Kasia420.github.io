@@ -57,6 +57,10 @@ html[data-time='day'] .greet {
   background-size: 210% 100%;
   -webkit-background-clip: text;
   background-clip: text;
+  /* the fill reaches only as far as the box, and at this line height the box ends above the tails of g and y
+     ("Good evening", "Dobry wieczór"): extra room below, taken back by the margin so nothing moves */
+  padding-bottom: 0.15em;
+  margin-bottom: -0.15em;
   animation: greet-fill 1.6s cubic-bezier(0.55, 0.1, 0.25, 1) 0.35s forwards;
 }
 @keyframes greet-fill {
