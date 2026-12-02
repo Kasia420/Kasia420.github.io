@@ -462,6 +462,17 @@ const stops: Stop[] = [
     ],
     more: () => [el('p', { class: 'entry__meta', text: lit.kind ?? '' }), ...bullets(lit.bullets_cv)],
   },
+  {
+    id: 'to-app',
+    kicker: t('toKicker'),
+    title: 'TO – Task Organizer',
+    summary: t('toSummary'),
+    actions: () => [
+      el('a', { class: 'btn', href: lang === 'pl' ? '/to/?lang=pl' : '/to/' }, [t('toDownload'), arrow()]),
+      el('p', { class: 'links' }, [extLink(t('toCode'), 'https://github.com/Kasia420/to-task-organizer')]),
+    ],
+    more: () => [el('ul', { class: 'entry__bullets' }, [t('toB1'), t('toB2'), t('toB3')].map((b) => el('li', { text: b })))],
+  },
   { id: sets.id, kicker: sets.dates ?? '', title: sets.title, meta: sets.org, summary: sets.summary ?? '' },
   { id: ma.id, kicker: t('inProgress'), title: t('maThesis'), summary: ma.linkedin_note ?? '', more: () => bullets(ma.bullets) },
   {
@@ -489,7 +500,7 @@ const stops: Stop[] = [
 ]
 // Motion off reads as a document: the section gets a heading like the others, and only the projects
 // stand here, because the certificate, the languages and the skills have their full sections further down
-const shown = reducedMotion ? stops.filter((s) => [lit.id, sets.id, ma.id].includes(s.id)) : stops
+const shown = reducedMotion ? stops.filter((s) => [lit.id, 'to-app', sets.id, ma.id].includes(s.id)) : stops
 if (reducedMotion) {
   const section = $('#highlights')
   $('#stops').before(
