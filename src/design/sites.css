@@ -1,0 +1,94 @@
+/* ---------- Sites I designed: a glass tile in the corn ---------- */
+.card--sites {
+  width: min(100%, 470px);
+  transition: width 700ms var(--ease-out);
+}
+.card--sites.is-open {
+  width: min(100%, 760px);
+}
+.site-rows {
+  display: grid;
+  overflow: hidden;
+  gap: 0;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.site-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 22px;
+  align-items: start;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+.site-row__body {
+  display: grid;
+  gap: 8px;
+}
+.site-row__title {
+  margin: 0;
+  font-size: clamp(21px, 1.9vw, 25px);
+  line-height: 1.12;
+}
+.site--main .site-row__title {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.6vw, 34px);
+  text-transform: var(--display-case);
+  letter-spacing: var(--display-tracking);
+  color: var(--paper);
+}
+.site__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.site__tags li {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--dust);
+  font: 400 11px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.site__link {
+  width: fit-content;
+  color: var(--bone);
+  font: 400 13px/1 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.site__link.is-off {
+  color: var(--dust);
+}
+.site__shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+/* by day the glass is beige: the tags, the link and the main title go to the brown ink */
+html[data-time='day'] .site__tags li {
+  border-color: rgb(58 41 25 / 0.35);
+  color: var(--ink-2);
+}
+html[data-time='day'] .site__link,
+html[data-time='day'] .site--main .site-row__title {
+  color: var(--ink);
+}
+html[data-time='day'] .site__link.is-off {
+  color: var(--ink-2);
+}
+@media (max-width: 640px) {
+  .site-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

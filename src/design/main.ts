@@ -11,10 +11,12 @@ import './design.css'
 import './glass.css'
 import './day.css'
 import './greet.css'
+import './sites.css'
 
 import Lenis from 'lenis'
 import { arrow, bullets, extLink, mountCertificates, mountLanguages, mountPublications, mountSkills, newTabName } from '../components/entries'
 import { mountField, type Field } from '../components/field'
+import { mountSites } from '../components/sites'
 import { email, link, profile } from '../lib/content'
 import { el, keepOneLetterWords } from '../lib/dom'
 import { lang, t } from '../lib/i18n'
@@ -600,6 +602,7 @@ const aboutMore = (): HTMLElement[] => {
 $('#about-text').replaceChildren(...profile.about.paragraphs.map((t) => el('p', { text: t })), ...aboutMore())
 mountCertificates($('#certificates-list'))
 mountPublications($('#writing-list'))
+mountSites($('#sites-tile'), () => relayoutSoon())
 mountLanguages($('#languages-list'))
 mountSkills($('#skills-list'))
 $('#target-roles').textContent = profile.target_roles
