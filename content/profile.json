@@ -195,21 +195,32 @@
       {
         "name": "NLP / LLM",
         "items": [
-          "HuggingFace transformers",
-          "sentence-transformers",
-          "multilingual embeddings (LaBSE)",
           "LLM evaluation",
           "benchmark design",
-          "prompt engineering"
+          "prompt engineering",
+          "computational linguistics",
+          "HuggingFace transformers",
+          "sentence-transformers",
+          "multilingual embeddings (LaBSE)"
         ]
       },
       {
-        "name": "Data & statistics",
+        "name": "Data & research",
         "items": [
           "nonparametric tests",
           "effect sizes",
           "mixed-effects regression",
-          "data cleaning"
+          "data cleaning",
+          "academic writing"
+        ]
+      },
+      {
+        "name": "Web & UX design",
+        "items": [
+          "HTML / CSS / TypeScript",
+          "scroll & motion design (GSAP, Lenis)",
+          "3D / WebGL (Three.js)",
+          "Electron desktop apps"
         ]
       },
       {

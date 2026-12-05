@@ -44,7 +44,6 @@ const ui = {
     highlights: 'Highlights',
     inProgress: 'In progress',
     maThesis: 'MA thesis',
-    lihNote: 'Side note: for an AI-class homework I tried the same idea on a small network that reads handwritten digits:',
     certificate: 'Certificate',
     languages: 'Languages',
     skills: 'Skills',
@@ -66,7 +65,6 @@ const ui = {
     readOn: 'Read on Academia.edu',
     newTab: 'opens in a new tab',
     activities: 'Activities',
-    alsoLinkedIn: 'Also on LinkedIn',
     langLevel: ' ', // "English C1"
   },
   pl: {
@@ -106,7 +104,6 @@ const ui = {
     highlights: 'Najważniejsze',
     inProgress: 'W toku',
     maThesis: 'Praca magisterska',
-    lihNote: 'Ciekawostka: w ramach pracy domowej z AI sprawdziłam ten sam pomysł na małej sieci, która czyta odręcznie pisane cyfry:',
     certificate: 'Certyfikat',
     languages: 'Języki',
     skills: 'Umiejętności',
@@ -128,7 +125,6 @@ const ui = {
     readOn: 'Czytaj na Academia.edu',
     newTab: 'otwiera się w nowej karcie',
     activities: 'Aktywności',
-    alsoLinkedIn: 'Także na LinkedIn',
     langLevel: ': ', // "Angielski: C1"
   },
 } as const

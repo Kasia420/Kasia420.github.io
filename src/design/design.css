@@ -631,11 +631,6 @@ section[tabindex='-1']:focus {
   border-radius: 14px 9px 13px 8px;
   font-size: 0.85em;
 }
-.skills__list li.is-hi {
-  border-color: #8c7442;
-  color: var(--paper);
-}
-
 /* ---------- the end ---------- */
 .section--end {
   display: grid;

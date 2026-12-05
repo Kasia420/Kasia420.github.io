@@ -9,10 +9,10 @@ import { arrow, newTabName } from './entries'
  */
 
 type Text = { en: string; pl: string }
-type Site = { id: string; title: string; line: Text; tags: Text[]; href?: string; main?: boolean; pilot?: boolean }
+type Site = { id: string; title: string | Text; line: Text; tags: Text[]; href?: string; main?: boolean; pilot?: boolean }
 
 const tx = (en: string, pl: string): Text => ({ en, pl })
-const say = (x: Text) => x[lang]
+const say = (x: Text | string) => (typeof x === 'string' ? x : x[lang])
 const img = (id: string) => `${import.meta.env.BASE_URL}assets/img/sites/${id}.jpg`
 
 const T = {
@@ -41,6 +41,9 @@ const TAG = {
   mila: tx('With Mila Chernenko', 'Z Milą Chernenko'),
   task: tx('Playable task', 'Zadanie do wypróbowania'),
   pilot: tx('Research pilot', 'Badanie pilotażowe'),
+  webgl: tx('3D / WebGL', '3D / WebGL'),
+  sound: tx('Soundscape', 'Pejzaż dźwiękowy'),
+  hidden: tx('Hidden polaroids', 'Ukryte polaroidy'),
 }
 
 export const sites: Site[] = [
@@ -86,6 +89,16 @@ export const sites: Site[] = [
     href: 'https://kasia420.github.io/crone-2006/',
   },
   {
+    id: 'walk',
+    title: tx('The walk (this site)', 'Spacer (ta strona)'),
+    line: tx(
+      'This portfolio as a game: a 3D walk through a Southern Gothic farm, opened by day, with the CV text off and the sound on. Look for the polaroids.',
+      'To portfolio jako gra: trójwymiarowy spacer po farmie w klimacie Southern Gothic, za dnia, bez tekstu CV i z dźwiękiem. Poszukaj polaroidów.',
+    ),
+    tags: [TAG.webgl, TAG.sound, TAG.hidden],
+    href: lang === 'pl' ? '/pl/?play' : '/?play',
+  },
+  {
     id: 'lile',
     pilot: true,
     title: 'Lost in Learner English?',
@@ -101,7 +114,7 @@ export const sites: Site[] = [
 const tags = (s: Site) => el('ul', { class: 'site__tags', 'aria-label': say(T.tags) }, s.tags.map((x) => el('li', { text: say(x) })))
 const visit = (s: Site) =>
   s.href
-    ? el('a', { class: 'site__link', href: s.href, target: '_blank', rel: 'noopener', 'aria-label': newTabName(`${s.title}: ${say(T.visit)}`) }, [
+    ? el('a', { class: 'site__link', href: s.href, target: '_blank', rel: 'noopener', 'aria-label': newTabName(`${say(s.title)}: ${say(T.visit)}`) }, [
         say(T.visit),
         arrow(),
       ])
@@ -114,7 +127,7 @@ const row = (s: Site, i: number) =>
     shot(s),
     el('div', { class: 'site-row__body' }, [
       el('p', { class: 'label', text: `${String(i + 1).padStart(2, '0')} · ${say(s.main ? T.main : s.pilot ? T.pilot : T.site)}` }),
-      el('h3', { class: 'site-row__title', text: s.title }),
+      el('h3', { class: 'site-row__title', text: say(s.title) }),
       el('p', { class: 'card__text', text: say(s.line) }),
       tags(s),
       visit(s),

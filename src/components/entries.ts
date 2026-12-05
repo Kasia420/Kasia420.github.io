@@ -93,23 +93,13 @@ export function mountLanguages(root: HTMLElement): void {
 }
 
 export function mountSkills(root: HTMLElement): void {
-  // a skill is highlighted when it is one of the highlighted ones or starts with one as a whole word ("R (tidyverse…)")
-  const hi = profile.skills.highlight_for_target_roles.map((s) => s.toLowerCase())
-  const isHi = (s: string) => hi.some((h) => s.toLowerCase() === h || s.toLowerCase().startsWith(`${h} `))
+  // every skill looks the same: the groups carry the meaning (no highlighted ones since 5 Dec 2026)
   root.replaceChildren(
     ...profile.skills.cv_groups.map((g) =>
       el('div', { class: 'skills__group' }, [
         el('p', { class: 'label', text: g.name }),
-        el('ul', { class: 'skills__list' }, g.items.map((s) => el('li', { class: isHi(s) ? 'is-hi' : '', text: s }))),
+        el('ul', { class: 'skills__list' }, g.items.map((s) => el('li', { text: s }))),
       ]),
     ),
-    el('div', { class: 'skills__group' }, [
-      el('p', { class: 'label', text: t('alsoLinkedIn') }),
-      el(
-        'ul',
-        { class: 'skills__list' },
-        profile.skills.linkedin.map((s) => el('li', { class: isHi(s) ? 'is-hi' : '', text: s })),
-      ),
-    ]),
   )
 }

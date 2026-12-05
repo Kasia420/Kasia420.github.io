@@ -142,10 +142,6 @@ html[data-time='day']:not([data-motion='reduced']) .card .btn {
 html[data-time='day']:not([data-motion='reduced']) .card .btn:hover {
   background: rgb(38 25 15 / 0.92);
 }
-html[data-time='day']:not([data-motion='reduced']) .skills__list li.is-hi {
-  border-color: #6b5220;
-}
-
 /* the settings panel follows: clear glass, a little more frosted so its small words stay easy to read */
 html[data-time='day'] .glass-panel {
   --text-2: #3b2a1a;

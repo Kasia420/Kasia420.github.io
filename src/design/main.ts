@@ -171,7 +171,8 @@ const duskOf = (d: Date): number => {
   if (h <= rise || h >= set) return 0
   return Math.max(Math.min(1, Math.max(0, 1 - (set - h) / 0.85)), Math.min(1, Math.max(0, 1 - (h - rise) / 0.65)))
 }
-const stored = read('local', TIME_KEY)
+const TIME_VISIT_KEY = 'kasia-cv:time-visit' // set by a ?play link: day for this visit only (index.html)
+const stored = read('session', TIME_VISIT_KEY) ?? read('local', TIME_KEY)
 let timeChoice: TimeChoice = stored === 'day' || stored === 'night' ? stored : 'auto'
 const dayFor = (c: TimeChoice): boolean => (c === 'auto' ? Number.isFinite(duskTest) || sunUp(new Date()) : c === 'day')
 let isDay = dayFor(timeChoice)
@@ -209,6 +210,7 @@ const setTime = (c: TimeChoice): void => {
   if (c === timeChoice) return
   timeChoice = c
   write('local', TIME_KEY, c)
+  write('session', TIME_VISIT_KEY, null)
   const was = isDay
   applyTime()
   if (isDay !== was) bulb() // day to night or back: a flashbulb, as at the start of the film
@@ -481,8 +483,6 @@ const stops: Stop[] = [
     kicker: t('inProgress'),
     title: t('maThesis'),
     summary: ma.linkedin_note ?? '',
-    // a small aside, not a button: the class homework that tries the thesis idea on a digit-reading network
-    actions: () => [el('p', { class: 'entry__note' }, [`${t('lihNote')} `, extLink('Lost in Handwriting', link('lost_in_handwriting_site'))])],
     more: () => bullets(ma.bullets),
   },
   {

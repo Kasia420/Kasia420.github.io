@@ -127,25 +127,39 @@
       {
         "name": "NLP / LLM",
         "items": [
-          "HuggingFace transformers",
-          "sentence-transformers",
-          "wielojęzyczne embeddingi (LaBSE)",
           "ewaluacja LLM",
           "projektowanie benchmarków",
-          "prompt engineering"
+          "prompt engineering",
+          "lingwistyka komputerowa",
+          "HuggingFace transformers",
+          "sentence-transformers",
+          "wielojęzyczne embeddingi (LaBSE)"
         ]
       },
       {
-        "name": "Dane i statystyka",
+        "name": "Dane i badania",
         "items": [
           "testy nieparametryczne",
           "wielkość efektu",
           "modele mieszane",
-          "czyszczenie danych"
+          "czyszczenie danych",
+          "pisanie akademickie"
         ]
       },
       {
-        "name": "Automatyzacja"
+        "name": "Strony i UX",
+        "items": [
+          "HTML / CSS / TypeScript",
+          "projektowanie ruchu i przewijania (GSAP, Lenis)",
+          "3D / WebGL (Three.js)",
+          "aplikacje desktopowe (Electron)"
+        ]
+      },
+      {
+        "name": "Automatyzacja",
+        "items": [
+          "n8n"
+        ]
       }
     ],
     "linkedin": [

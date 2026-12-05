@@ -48,7 +48,14 @@
         let choice = null
         let seen = false
         try {
-          choice = localStorage.getItem('kasia-cv:time')
+          // ?play (the link from "Sites I designed"): this visit starts by day, with the CV text off and the sound on,
+          // so the visitor walks the world and looks for the polaroids; Settings can still change all three
+          if (new URLSearchParams(location.search).has('play')) {
+            sessionStorage.setItem('kasia-cv:time-visit', 'day')
+            sessionStorage.setItem('kasia-cv:text', 'off')
+            sessionStorage.setItem('kasia-cv:sound', '1')
+          }
+          choice = sessionStorage.getItem('kasia-cv:time-visit') || localStorage.getItem('kasia-cv:time')
           seen = sessionStorage.getItem('kasia-cv:greeted') === '1'
         } catch {}
         // sunrise to sunset at about 50 degrees north, an hour later in summer time
@@ -127,6 +134,13 @@
       </section>
 
       <section class="walk" id="languages" aria-labelledby="languages-title" tabindex="-1">
+        <!-- Sites I designed: a glass tile at the edge of the corn, below About and above Languages & skills; "See more"
+             opens the list (src/components/sites.ts) -->
+        <div class="container walk__stops">
+          <div class="stop stop--left" id="sites-stop">
+            <div id="sites-tile"></div>
+          </div>
+        </div>
         <div class="container walk__head">
           <h2 class="display section__title section__title--free" id="languages-title">Languages &amp; skills</h2>
         </div>
@@ -142,10 +156,6 @@
               <p class="label">Skills</p>
               <div class="skills" id="skills-list"></div>
             </article>
-          </div>
-          <!-- Sites I designed: a glass tile in the corn; "See more" opens the list (src/components/sites.ts) -->
-          <div class="stop stop--left" id="sites-stop">
-            <div id="sites-tile"></div>
           </div>
         </div>
       </section>
